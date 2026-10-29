@@ -87,7 +87,8 @@
             padding: 0 16px 60px;
         }
 
-        .layout h2:first-of-type {
+        #recommend h2,
+        .section-head h2 {
             margin-top: 12px;
         }
 
@@ -231,6 +232,63 @@
             min-height: 2.8em;
         }
 
+        .yarn-note {
+            position: relative;
+            max-width: 300px;
+            margin-top: 12px;
+            padding: 14px 18px;
+            background: #ffffff;
+            border: 6px solid #ffb6c8;
+            border-radius: 24px;
+            box-shadow:
+                inset 0 0 0 2px #ffd3de,
+                0 3px 0 #f49ab2;
+            font-family: var(--cute-font);
+            font-size: 0.8rem;
+            line-height: 1.6;
+            color: var(--text);
+        }
+
+        .yarn-note::before {
+            content: "";
+            position: absolute;
+            inset: 5px;
+            border: 2px dashed #ff8fb0;
+            border-radius: 16px;
+            pointer-events: none;
+        }
+
+        .scroll-row {
+            list-style: none;
+            padding: 0 0 6px;
+            margin: 0;
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+        }
+
+        .scroll-row > li {
+            flex: 0 0 200px;
+            display: flex;
+            scroll-snap-align: start;
+        }
+
+        .recommend-card .card-icon {
+            border: 3px solid var(--orange);
+        }
+
+        .section-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 16px;
+        }
+
+        #recommend:not([hidden]) + .section-head h2 {
+            margin-top: 24px;
+        }
+
         footer {
             background: #ffffff;
             padding: 20px 16px 30px;
@@ -309,6 +367,28 @@
                 font-size: 0.72rem;
             }
 
+            .section-head {
+                flex-direction: column-reverse;
+                align-items: stretch;
+                gap: 0;
+            }
+
+            .yarn-note {
+                max-width: none;
+                margin-top: 10px;
+                padding: 11px 14px;
+                border-width: 5px;
+                font-size: 0.72rem;
+            }
+
+            .scroll-row {
+                gap: 10px;
+            }
+
+            .scroll-row > li {
+                flex-basis: 42%;
+            }
+
             .viewer-badge {
                 top: 4px;
                 right: 4px;
@@ -324,13 +404,27 @@
     </header>
 
     <main class="layout">
-        <h2>配信中</h2>
+        <section id="recommend" hidden>
+            <h2>AIによるあなたへのおすすめ</h2>
+            <div class="panel-wrap">
+                <div class="panel">
+                    <ul class="scroll-row" id="recommend-list"></ul>
+                </div>
+            </div>
+        </section>
+
+        <div class="section-head">
+            <h2>配信中</h2>
+            <div class="yarn-note" id="recommend-hint" hidden>
+                ⭐️ 好きな動画をクリックすると、次から「AIによるあなたへのおすすめ」が表示されます
+            </div>
+        </div>
         <div class="panel-wrap">
             <div class="panel">
                 <ul class="grid">
                     {% for item in live %}
                         <li>
-                            <a class="card media-card live-card{% if item.platform == 'twitch' %} twitch{% endif %}" href="{{ item.url }}" target="_blank">
+                            <a class="card media-card live-card{% if item.platform == 'twitch' %} twitch{% endif %}"{% if item.channel_pk %} data-channel="{{ item.channel_pk }}" data-kind="live"{% endif %} href="{{ item.url }}" target="_blank">
                                 <span class="card-header">
                                     <img class="card-icon" {% if forloop.counter > 4 %}loading="lazy"{% endif %} src="{{ item.icon }}" alt="">
                                     <span class="channel-name">{{ item.name }}</span>
@@ -353,7 +447,7 @@
                 <ul class="grid">
                     {% for status in videos %}
                         <li>
-                            <a class="card media-card video-card" href="https://www.youtube.com/watch?v={{ status.latest_video_id }}" target="_blank">
+                            <a class="card media-card video-card" data-channel="{{ status.which_channel.id }}" data-kind="video" href="https://www.youtube.com/watch?v={{ status.latest_video_id }}" target="_blank">
                                 <span class="card-header">
                                     <img class="card-icon" loading="lazy" src="{{ status.which_channel.channel_icon }}" alt="">
                                     <span class="channel-name">{{ status.which_channel.channel_name }}</span>
@@ -373,7 +467,7 @@
                 <ul class="grid">
                     {% for status in shorts %}
                         <li>
-                            <a class="card media-card video-card" href="https://www.youtube.com/shorts/{{ status.latest_short_id }}" target="_blank">
+                            <a class="card media-card video-card" data-channel="{{ status.which_channel.id }}" data-kind="short" href="https://www.youtube.com/shorts/{{ status.latest_short_id }}" target="_blank">
                                 <span class="card-header">
                                     <img class="card-icon" loading="lazy" src="{{ status.which_channel.channel_icon }}" alt="">
                                     <span class="channel-name">{{ status.which_channel.channel_name }}</span>
@@ -392,5 +486,83 @@
         <p>本サイトは非公式のファンサイトです。掲載しているチャンネル名・アイコン・動画情報の著作権は各配信者に帰属します。</p>
         <p>本サイトはアクセス解析のためにGoogle アナリティクスを使用しています。データはCookieを使って匿名で収集されており、個人を特定するものではありません。詳しくは<a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener">こちら</a>をご覧ください。</p>
     </footer>
+    <script>
+        const STORAGE_KEY = "splive_clicks";
+        const MAX_CLICKS = 50;
+
+        function loadClicks() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveClick(channel, kind) {
+            const clicks = loadClicks();
+            clicks.push(channel + ":" + kind);
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(clicks.slice(-MAX_CLICKS)));
+            } catch (e) {}
+        }
+
+        document.addEventListener("click", (event) => {
+            const card = event.target.closest("a[data-channel]");
+            if (card) saveClick(card.dataset.channel, card.dataset.kind);
+        });
+
+        function buildCard(item) {
+            const link = document.createElement("a");
+            link.className = "card media-card recommend-card";
+            link.href = item.url;
+            link.target = "_blank";
+            link.dataset.channel = item.channel_id;
+            link.dataset.kind = item.kind;
+
+            const header = document.createElement("span");
+            header.className = "card-header";
+            const icon = document.createElement("img");
+            icon.className = "card-icon";
+            icon.src = item.channel_icon;
+            icon.alt = "";
+            const name = document.createElement("span");
+            name.className = "channel-name";
+            name.textContent = item.channel_name;
+            header.append(icon, name);
+
+            const thumb = document.createElement("img");
+            thumb.className = "thumb";
+            thumb.src = item.thumbnail;
+            thumb.alt = "";
+
+            const title = document.createElement("span");
+            title.className = "video-title";
+            title.textContent = item.title;
+
+            link.append(header, thumb, title);
+            const li = document.createElement("li");
+            li.append(link);
+            return li;
+        }
+
+        async function showRecommend() {
+            const clicks = loadClicks();
+            if (clicks.length === 0) {
+                document.getElementById("recommend-hint").hidden = false;
+                return;
+            }
+
+            try {
+                const resp = await fetch("{% url 'recommend_list' %}?clicks=" + encodeURIComponent(clicks.join(",")));
+                const data = await resp.json();
+                if (data.items.length === 0) return;
+                document.getElementById("recommend-list").append(...data.items.map(buildCard));
+                document.getElementById("recommend").hidden = false;
+            } catch (e) {
+            }
+        }
+
+        showRecommend();
+    </script>
 </body>
 </html>

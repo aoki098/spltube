@@ -22,6 +22,7 @@ def registered_live_items(statuses):
         else:
             url = f"https://www.youtube.com/channel/{channel.channel_id}/live"
         items.append({
+            "channel_pk": channel.id,
             "platform": channel.platform,
             "url": url,
             "icon": channel.channel_icon,
