@@ -1,9 +1,11 @@
 import re
 from datetime import timedelta
 from django.conf import settings
+from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from .models import ChannelStatus, GameLiveStream, RegisteredChannel
+from .recommend import parse_clicks, recommend
 
 GAME_LIVE_MIN_VIEWERS = 30
 GAME_LIVE_LIMIT = 20
@@ -81,3 +83,8 @@ def channel_list(request):
         "shorts": shorts,
         "use_analytics": not settings.DEBUG,
     })
+
+
+def recommend_list(request):
+    clicks = parse_clicks(request.GET.get("clicks"))
+    return JsonResponse({"items": recommend(clicks)})
