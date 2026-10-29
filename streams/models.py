@@ -49,3 +49,16 @@ class GameLiveStream(models.Model):
     title = models.CharField(max_length=200)
     viewer_count = models.IntegerField(default=0)
     fetched_at = models.DateTimeField(auto_now_add=True)
+
+
+class ChannelProfile(models.Model):
+    which_channel = models.OneToOneField(RegisteredChannel, on_delete=models.CASCADE)
+    entertainment = models.PositiveSmallIntegerField()
+    explanation = models.PositiveSmallIntegerField()
+    skill = models.PositiveSmallIntegerField()
+    unusual = models.PositiveSmallIntegerField()
+    calmness = models.PositiveSmallIntegerField()
+    dark = models.PositiveSmallIntegerField()
+    reason = models.TextField(blank=True, default="")
+    model_name = models.CharField(max_length=50, blank=True, default="")
+    classified_at = models.DateTimeField(auto_now=True)
