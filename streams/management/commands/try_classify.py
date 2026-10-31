@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand
 from streams.models import ChannelProfile, RegisteredChannel
 
 
-AXES = ["entertainment", "explanation", "skill", "unusual", "calmness", "dark"]
+AXES = ["entertainment", "explanation", "skill", "unusual", "calmness"]
 
 ANSWER_KEY_PATH = settings.BASE_DIR.parent / "answer_key.csv"
 
@@ -21,12 +21,11 @@ class ChannelScore(BaseModel):
     skill: int = Field(description="実力 0〜10")
     unusual: int = Field(description="異色度 0〜10")
     calmness: int = Field(description="落ち着き度 0〜10")
-    dark: int = Field(description="ダーク度 0〜10")
     reason: str = Field(description="判定の根拠(日本語で3文以内)")
 
 
 PROMPT = """あなたはスプラトゥーンのYouTubeチャンネルを分類する担当です。
-以下のチャンネル情報と、最新動画の一部(映像と音声)をもとに、6つの軸をそれぞれ0〜10の整数で採点してください。
+以下のチャンネル情報と、最新動画の一部(映像と音声)をもとに、5つの軸をそれぞれ0〜10の整数で採点してください。
 点数は高いほど良いという意味ではなく、そのチャンネルの特徴の強さを表します。
 
 ## 軸の定義
@@ -35,7 +34,6 @@ PROMPT = """あなたはスプラトゥーンのYouTubeチャンネルを分類�
 - skill(実力): 高XPや大会勢など、プレイの上手さをどれだけ見せているか
 - unusual(異色): 普通のスプラ実況とどれだけ違うか(マイナーブキ、変わった企画、独特な形式など)
 - calmness(落ち着き度): 話す頻度が少なく、声が小さいほど高い。よくしゃべる・声が大きいほど低い。音声から判断すること
-- dark(ダーク度): 王道(スーパーマン)ではなく、クールで影がある・ワルっぽい(バットマン)雰囲気がどれだけあるか
 
 ## チャンネル情報
 チャンネル名: {name}
@@ -92,7 +90,9 @@ def classify(client, model, name, description, videos, clip_start, clip_seconds)
     )
     contents = [{"type": "text", "text": prompt}]
 
-    clip_video = next((v for v in videos if v.get("seconds", 0) >= clip_start + clip_seconds), None)
+    clip_video = next(
+        (v for v in videos if v.get("seconds", 0) >= clip_start + clip_seconds), None
+    )
     if clip_video and clip_seconds > 0:
         contents.append({
             "type": "video",

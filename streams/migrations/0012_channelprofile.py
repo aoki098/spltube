@@ -20,7 +20,6 @@ class Migration(migrations.Migration):
                 ('skill', models.PositiveSmallIntegerField()),
                 ('unusual', models.PositiveSmallIntegerField()),
                 ('calmness', models.PositiveSmallIntegerField()),
-                ('dark', models.PositiveSmallIntegerField()),
                 ('reason', models.TextField(blank=True, default='')),
                 ('model_name', models.CharField(blank=True, default='', max_length=50)),
                 ('classified_at', models.DateTimeField(auto_now=True)),

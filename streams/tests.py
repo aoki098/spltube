@@ -572,7 +572,7 @@ class RecommendTests(TestCase):
         channel = RegisteredChannel.objects.create(
             channel_id=f"UC{name}", channel_name=name, channel_icon="https://example.com/icon.png",
         )
-        axes = ["entertainment", "explanation", "skill", "unusual", "calmness", "dark"]
+        axes = ["entertainment", "explanation", "skill", "unusual", "calmness"]
         ChannelProfile.objects.create(which_channel=channel, **dict(zip(axes, scores)))
         defaults = {"is_live": False}
         defaults.update(status)
@@ -593,34 +593,34 @@ class RecommendTests(TestCase):
         self.assertGreater(weights["short"], 0)
 
     def test_クリック履歴がなければ何も返さない(self):
-        self._チャンネル("A", [5] * 6, is_live=True, live_title="配信")
+        self._チャンネル("A", [5] * 5, is_live=True, live_title="配信")
         self.assertEqual(recommend([]), [])
 
     def test_好みに近いチャンネルが上に来る(self):
-        clicked = self._チャンネル("クリック済み", [9, 0, 5, 2, 0, 8])
-        near = self._チャンネル("近い", [8, 1, 5, 2, 1, 7], new_video_exist=True, latest_video_id="near0000000")
-        far = self._チャンネル("遠い", [1, 9, 9, 1, 9, 0], new_video_exist=True, latest_video_id="far00000000")
+        clicked = self._チャンネル("クリック済み", [9, 0, 5, 2, 0])
+        near = self._チャンネル("近い", [8, 1, 5, 2, 1], new_video_exist=True, latest_video_id="near0000000")
+        far = self._チャンネル("遠い", [1, 9, 9, 1, 9], new_video_exist=True, latest_video_id="far00000000")
 
         items = recommend([(clicked.id, "video")])
         names = [item["channel_name"] for item in items]
         self.assertLess(names.index("近い"), names.index("遠い"))
 
     def test_よくタップする形式が上に来る(self):
-        clicked = self._チャンネル("クリック済み", [5] * 6)
-        self._チャンネル("配信", [5] * 6, is_live=True, live_title="配信")
-        self._チャンネル("動画", [5] * 6, new_video_exist=True, latest_video_id="video000000")
+        clicked = self._チャンネル("クリック済み", [5] * 5)
+        self._チャンネル("配信", [5] * 5, is_live=True, live_title="配信")
+        self._チャンネル("動画", [5] * 5, new_video_exist=True, latest_video_id="video000000")
 
         items = recommend([(clicked.id, "live"), (clicked.id, "live")])
         self.assertEqual(items[0]["kind"], "live")
 
     def test_点数はレスポンスに含めない(self):
-        clicked = self._チャンネル("クリック済み", [5] * 6, is_live=True, live_title="配信")
+        clicked = self._チャンネル("クリック済み", [5] * 5, is_live=True, live_title="配信")
         item = recommend([(clicked.id, "live")])[0]
         self.assertNotIn("entertainment", item)
         self.assertNotIn("score", item)
 
     def test_AIの分類がないチャンネルは出さない(self):
-        clicked = self._チャンネル("クリック済み", [5] * 6)
+        clicked = self._チャンネル("クリック済み", [5] * 5)
         twitch = RegisteredChannel.objects.create(
             channel_id="twitchuser", channel_name="Twitch", channel_icon="https://example.com/icon.png",
             platform="twitch",
@@ -631,7 +631,7 @@ class RecommendTests(TestCase):
         self.assertNotIn("Twitch", names)
 
     def test_おすすめAPIはJSONを返す(self):
-        clicked = self._チャンネル("クリック済み", [5] * 6, is_live=True, live_title="配信")
+        clicked = self._チャンネル("クリック済み", [5] * 5, is_live=True, live_title="配信")
         resp = self.client.get("/recommend/", {"clicks": f"{clicked.id}:live"})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["items"][0]["channel_name"], "クリック済み")

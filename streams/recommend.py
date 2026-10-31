@@ -1,7 +1,7 @@
 from .models import ChannelProfile, ChannelStatus
 
 
-AXES = ["entertainment", "explanation", "skill", "unusual", "calmness", "dark"]
+AXES = ["entertainment", "explanation", "skill", "unusual", "calmness"]
 KINDS = ["live", "video", "short"]
 
 MAX_ITEMS = 8

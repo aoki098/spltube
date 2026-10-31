@@ -58,7 +58,6 @@ class ChannelProfile(models.Model):
     skill = models.PositiveSmallIntegerField()
     unusual = models.PositiveSmallIntegerField()
     calmness = models.PositiveSmallIntegerField()
-    dark = models.PositiveSmallIntegerField()
     reason = models.TextField(blank=True, default="")
     model_name = models.CharField(max_length=50, blank=True, default="")
     classified_at = models.DateTimeField(auto_now=True)
