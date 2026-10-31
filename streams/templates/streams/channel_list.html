@@ -274,10 +274,6 @@
             scroll-snap-align: start;
         }
 
-        .recommend-card .card-icon {
-            border: 3px solid var(--orange);
-        }
-
         .section-head {
             display: flex;
             justify-content: space-between;
@@ -513,7 +509,7 @@
 
         function buildCard(item) {
             const link = document.createElement("a");
-            link.className = "card media-card recommend-card";
+            link.className = "card media-card " + (item.kind === "live" ? "live-card" : "video-card");
             link.href = item.url;
             link.target = "_blank";
             link.dataset.channel = item.channel_id;
@@ -530,10 +526,19 @@
             name.textContent = item.channel_name;
             header.append(icon, name);
 
-            const thumb = document.createElement("img");
+            let thumb = document.createElement("img");
             thumb.className = "thumb";
             thumb.src = item.thumbnail;
             thumb.alt = "";
+            if (item.kind === "live") {
+                const wrap = document.createElement("span");
+                wrap.className = "thumb-wrap";
+                const badge = document.createElement("span");
+                badge.className = "viewer-badge";
+                badge.textContent = item.viewer_count + "人";
+                wrap.append(thumb, badge);
+                thumb = wrap;
+            }
 
             const title = document.createElement("span");
             title.className = "video-title";

@@ -100,6 +100,7 @@ def recommend(clicks):
             "channel_id": item["status"].which_channel_id,
             "channel_name": item["status"].which_channel.channel_name,
             "channel_icon": item["status"].which_channel.channel_icon,
+            "viewer_count": item["status"].viewer_count if item["kind"] == "live" else None,
         }
         for item in items
     ]
