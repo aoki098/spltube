@@ -416,7 +416,7 @@
         <div class="section-head">
             <h2>配信中</h2>
             <div class="yarn-note" id="recommend-hint" hidden>
-                ⭐️ 好きな動画をクリックすると、次から「AIによるあなたへのおすすめ」が表示されます
+                ⭐️ 好きな動画を何回かクリックすると、「AIによるあなたへのおすすめ」が表示されます
             </div>
         </div>
         <div class="panel-wrap">
@@ -545,17 +545,24 @@
             return li;
         }
 
+        function showHint() {
+            document.getElementById("recommend-hint").hidden = false;
+        }
+
         async function showRecommend() {
             const clicks = loadClicks();
             if (clicks.length === 0) {
-                document.getElementById("recommend-hint").hidden = false;
+                showHint();
                 return;
             }
 
             try {
                 const resp = await fetch("{% url 'recommend_list' %}?clicks=" + encodeURIComponent(clicks.join(",")));
                 const data = await resp.json();
-                if (data.items.length === 0) return;
+                if (data.items.length === 0) {
+                    showHint();
+                    return;
+                }
                 document.getElementById("recommend-list").append(...data.items.map(buildCard));
                 document.getElementById("recommend").hidden = false;
             } catch (e) {
