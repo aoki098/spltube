@@ -61,3 +61,12 @@ class ChannelProfile(models.Model):
     reason = models.TextField(blank=True, default="")
     model_name = models.CharField(max_length=50, blank=True, default="")
     classified_at = models.DateTimeField(auto_now=True)
+
+
+class GachaChannel(models.Model):
+    channel_id = models.CharField(max_length=30, unique=True)
+    channel_name = models.CharField(max_length=100)
+    channel_icon = models.URLField()
+    platform = models.CharField(max_length=10, choices=[("youtube", "YouTube"), ("twitch", "Twitch")], default="youtube")
+    subscriber_count = models.IntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)

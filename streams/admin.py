@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import RegisteredChannel, DiscoveredChannel
+from .models import RegisteredChannel, DiscoveredChannel, GachaChannel
 
 admin.site.register(RegisteredChannel)
 
@@ -11,3 +11,6 @@ class DiscoveredChannelAdmin(admin.ModelAdmin):
     list_filter = ("excluded", "has_japanese_title")
     search_fields = ("channel_name", "channel_id")
     ordering = ("-days_seen",)
+
+
+admin.site.register(GachaChannel)
