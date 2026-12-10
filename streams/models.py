@@ -27,3 +27,24 @@ class ChannelStatus(models.Model):
     live_thumbnail = models.URLField(blank=True, default="")
     viewer_count = models.IntegerField(default=0)
     checked_at = models.DateTimeField(auto_now=True)
+
+class DiscoveredChannel(models.Model):
+    channel_id = models.CharField(max_length=30, unique=True)
+    channel_name = models.CharField(max_length=100)
+    channel_icon = models.URLField(blank=True, default="")
+    days_seen = models.IntegerField(default=1)
+    last_seen_date = models.DateField()
+    has_japanese_title = models.BooleanField(default=False)
+    excluded = models.BooleanField(default=False)
+    first_seen_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.channel_name
+
+
+class GameLiveStream(models.Model):
+    channel = models.ForeignKey(DiscoveredChannel, on_delete=models.CASCADE)
+    video_id = models.CharField(max_length=11)
+    title = models.CharField(max_length=200)
+    viewer_count = models.IntegerField(default=0)
+    fetched_at = models.DateTimeField(auto_now_add=True)
