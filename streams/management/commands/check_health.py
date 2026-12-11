@@ -45,7 +45,7 @@ def check_data_freshness():
 
 
 def check_game_live():
-    latest = GameLiveStream.objects.order_by("-fetched_at").first()
+    latest = GameLiveStream.objects.filter(channel__platform="youtube").order_by("-fetched_at").first()
     if latest is None:
         return "スプラトゥーン3のゲームページから配信を1件も取得できていません"
 
