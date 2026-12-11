@@ -31,6 +31,7 @@ class ChannelStatus(models.Model):
 class DiscoveredChannel(models.Model):
     channel_id = models.CharField(max_length=30, unique=True)
     channel_name = models.CharField(max_length=100)
+    platform = models.CharField(max_length=10, choices=[("youtube", "YouTube"), ("twitch", "Twitch")], default="youtube")
     channel_icon = models.URLField(blank=True, default="")
     days_seen = models.IntegerField(default=1)
     last_seen_date = models.DateField()
@@ -44,7 +45,7 @@ class DiscoveredChannel(models.Model):
 
 class GameLiveStream(models.Model):
     channel = models.ForeignKey(DiscoveredChannel, on_delete=models.CASCADE)
-    video_id = models.CharField(max_length=11)
+    video_id = models.CharField(max_length=30)
     title = models.CharField(max_length=200)
     viewer_count = models.IntegerField(default=0)
     fetched_at = models.DateTimeField(auto_now_add=True)
