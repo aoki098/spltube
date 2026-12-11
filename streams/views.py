@@ -4,6 +4,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
+from .gacha import draw
 from .models import ChannelStatus, GameLiveStream, RegisteredChannel
 from .recommend import parse_clicks, recommend
 
@@ -89,3 +90,19 @@ def channel_list(request):
 def recommend_list(request):
     clicks = parse_clicks(request.GET.get("clicks"))
     return JsonResponse({"items": recommend(clicks)})
+
+
+def gacha_draw(request):
+    result = draw()
+    if result is None:
+        return JsonResponse({"error": "no channels"}, status=404)
+
+    channel, rarity = result
+    return JsonResponse({
+        "channel_id": channel.channel_id,
+        "channel_name": channel.channel_name,
+        "channel_icon": channel.channel_icon,
+        "platform": channel.platform,
+        "subscriber_count": channel.subscriber_count,
+        "rarity": rarity,
+    })
