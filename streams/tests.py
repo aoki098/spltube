@@ -1,14 +1,17 @@
+import json
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 import httplib2
 from googleapiclient.errors import HttpError
 from django.test import TestCase
 from django.utils import timezone as django_timezone
-from .models import RegisteredChannel, ChannelStatus
+from .models import RegisteredChannel, ChannelStatus, DiscoveredChannel, GameLiveStream
 from .management.commands.check_health import (
+    check_game_live,
     check_data_freshness,
     check_live_detection,
 )
+from .management.commands.collect_game_live import parse_game_live, record_sightings
 from .management.commands.check_status import (
     check_youtube_live,
     fetch_video_details,
@@ -380,3 +383,128 @@ class FetchVideoDetailsTests(TestCase):
 
         self.assertFalse(live["is_live"])
         self.assertEqual(live["viewer_count"], 0)
+
+
+def make_game_live_html(streams):
+    items = []
+    for s in streams:
+        items.append({"gridVideoRenderer": {
+            "videoId": s["video_id"],
+            "title": {"runs": [{"text": s["title"]}]},
+            "shortBylineText": {"runs": [{
+                "text": s["channel_name"],
+                "navigationEndpoint": {"browseEndpoint": {"browseId": s["channel_id"]}},
+            }]},
+            "viewCountText": {"runs": [{"text": s["viewers"]}, {"text": " 人が視聴中"}]},
+            "badges": [{"metadataBadgeRenderer": {"style": s.get("badge", "BADGE_STYLE_TYPE_LIVE_NOW")}}],
+        }})
+    data = {"contents": {"gridRenderer": {"items": items}}}
+    return "<script>var ytInitialData = " + json.dumps(data, ensure_ascii=False) + ";</script>"
+
+
+class GameLiveParseTests(TestCase):
+    def test_配信中の配信を取り出せる(self):
+        html = make_game_live_html([
+            {"video_id": "aaaaaaaaaaa", "title": "スプラ配信", "channel_id": "UCa", "channel_name": "A", "viewers": "2,383"},
+        ])
+        streams = parse_game_live(html)
+        self.assertEqual(len(streams), 1)
+        self.assertEqual(streams[0]["channel_id"], "UCa")
+        self.assertEqual(streams[0]["viewer_count"], 2383)
+
+    def test_配信中でないものは取り出さない(self):
+        html = make_game_live_html([
+            {"video_id": "aaaaaaaaaaa", "title": "アーカイブ", "channel_id": "UCa", "channel_name": "A", "viewers": "10", "badge": "OTHER"},
+        ])
+        self.assertEqual(parse_game_live(html), [])
+
+    def test_同じチャンネルは1件にまとめる(self):
+        html = make_game_live_html([
+            {"video_id": "aaaaaaaaaaa", "title": "1つ目", "channel_id": "UCa", "channel_name": "A", "viewers": "50"},
+            {"video_id": "bbbbbbbbbbb", "title": "2つ目", "channel_id": "UCa", "channel_name": "A", "viewers": "40"},
+        ])
+        streams = parse_game_live(html)
+        self.assertEqual(len(streams), 1)
+        self.assertEqual(streams[0]["video_id"], "aaaaaaaaaaa")
+
+    def test_ページの形が違うときは空になる(self):
+        self.assertEqual(parse_game_live("<html></html>"), [])
+
+
+class RecordSightingsTests(TestCase):
+    def stream(self, title="スプラ配信"):
+        return {"video_id": "aaaaaaaaaaa", "title": title, "channel_id": "UCa", "channel_name": "A", "viewer_count": 10}
+
+    def test_同じ日に何回出ても1日と数える(self):
+        today = datetime(2026, 12, 10).date()
+        record_sightings([self.stream()], today)
+        record_sightings([self.stream()], today)
+        self.assertEqual(DiscoveredChannel.objects.get(channel_id="UCa").days_seen, 1)
+
+    def test_違う日に出たら日数が増える(self):
+        record_sightings([self.stream()], datetime(2026, 12, 10).date())
+        record_sightings([self.stream()], datetime(2026, 12, 11).date())
+        self.assertEqual(DiscoveredChannel.objects.get(channel_id="UCa").days_seen, 2)
+
+    def test_日本語のタイトルかどうかを記録する(self):
+        record_sightings([self.stream(title="Splatoon 3 ranked")], datetime(2026, 12, 10).date())
+        self.assertFalse(DiscoveredChannel.objects.get(channel_id="UCa").has_japanese_title)
+        record_sightings([self.stream(title="スプラ配信")], datetime(2026, 12, 10).date())
+        self.assertTrue(DiscoveredChannel.objects.get(channel_id="UCa").has_japanese_title)
+
+
+class GameLiveViewTests(TestCase):
+    def add_stream(self, channel_id, name, viewers, title="スプラ配信", excluded=False):
+        channel = DiscoveredChannel.objects.create(
+            channel_id=channel_id, channel_name=name, last_seen_date=datetime(2026, 12, 10).date(), excluded=excluded,
+        )
+        return GameLiveStream.objects.create(channel=channel, video_id="aaaaaaaaaaa", title=title, viewer_count=viewers)
+
+    def test_30人以上の配信が配信中に出る(self):
+        self.add_stream("UCa", "ゲームページの配信者", 30)
+        self.assertContains(self.client.get("/"), "ゲームページの配信者")
+
+    def test_30人未満の配信は出ない(self):
+        self.add_stream("UCa", "少ない配信者", 29)
+        self.assertNotContains(self.client.get("/"), "少ない配信者")
+
+    def test_除外したチャンネルは出ない(self):
+        self.add_stream("UCa", "除外した配信者", 100, excluded=True)
+        self.assertNotContains(self.client.get("/"), "除外した配信者")
+
+    def test_日本語でないタイトルは出ない(self):
+        self.add_stream("UCa", "海外の配信者", 100, title="Splatoon 3 ranked")
+        self.assertNotContains(self.client.get("/"), "海外の配信者")
+
+    def test_登録済みのチャンネルは二重に出ない(self):
+        RegisteredChannel.objects.create(channel_id="UCa", channel_name="登録済み", channel_icon="https://example.com/a.png")
+        self.add_stream("UCa", "ゲームページ側の名前", 100)
+        self.assertNotContains(self.client.get("/"), "ゲームページ側の名前")
+
+    def test_古いデータは出ない(self):
+        stream = self.add_stream("UCa", "古い配信者", 100)
+        GameLiveStream.objects.filter(pk=stream.pk).update(fetched_at=django_timezone.now() - timedelta(minutes=31))
+        self.assertNotContains(self.client.get("/"), "古い配信者")
+
+    def test_最大20件まで(self):
+        for i in range(25):
+            self.add_stream(f"UC{i}", f"配信者{i:02d}番", 100 + i)
+        content = self.client.get("/").content.decode()
+        self.assertEqual(sum(1 for i in range(25) if f"配信者{i:02d}番" in content), 20)
+
+    def test_登録チャンネルと合わせて人数順に並ぶ(self):
+        channel = RegisteredChannel.objects.create(channel_id="UCreg", channel_name="登録した配信者", channel_icon="https://example.com/a.png")
+        ChannelStatus.objects.create(which_channel=channel, is_live=True, new_video_exist=False, viewer_count=50)
+        self.add_stream("UCa", "ゲームページの配信者", 500)
+        content = self.client.get("/").content.decode()
+        self.assertLess(content.index("ゲームページの配信者"), content.index("登録した配信者"))
+
+
+class CheckGameLiveTests(TestCase):
+    def test_データがないと異常(self):
+        self.assertIsNotNone(check_game_live())
+
+    def test_新しいデータがあれば正常(self):
+        channel = DiscoveredChannel.objects.create(channel_id="UCa", channel_name="A", last_seen_date=datetime(2026, 12, 10).date())
+        GameLiveStream.objects.create(channel=channel, video_id="aaaaaaaaaaa", title="スプラ", viewer_count=10)
+        self.assertIsNone(check_game_live())
