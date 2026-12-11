@@ -5,7 +5,9 @@ import httplib2
 from googleapiclient.errors import HttpError
 from django.test import TestCase
 from django.utils import timezone as django_timezone
-from .models import RegisteredChannel, ChannelStatus, ChannelProfile, DiscoveredChannel, GameLiveStream
+from .gacha import draw, rarity_of
+from .management.commands.update_gacha import gacha_candidates
+from .models import RegisteredChannel, ChannelStatus, ChannelProfile, DiscoveredChannel, GachaChannel, GachaExtraChannel, GameLiveStream
 from .recommend import parse_clicks, kind_weights, similarity, recommend
 from .management.commands.check_health import (
     check_game_live,
@@ -696,3 +698,93 @@ class RecommendTests(TestCase):
         resp = self.client.get("/recommend/", {"clicks": f"{clicked.id}:live"})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["items"][0]["channel_name"], "クリック済み")
+
+
+class GachaTests(TestCase):
+    def test_登録者数でレア度が決まる(self):
+        self.assertEqual(rarity_of(0), "C")
+        self.assertEqual(rarity_of(9_999), "C")
+        self.assertEqual(rarity_of(10_000), "B")
+        self.assertEqual(rarity_of(20_000), "A")
+        self.assertEqual(rarity_of(50_000), "S")
+        self.assertEqual(rarity_of(150_000), "S+")
+        self.assertEqual(rarity_of(299_999), "S+")
+        self.assertEqual(rarity_of(300_000), "X")
+
+    def test_チャンネルがないときはNoneを返す(self):
+        self.assertIsNone(draw())
+
+    def test_いないレア度は出ない(self):
+        GachaChannel.objects.create(
+            channel_id="UCcxxxxxxxxxxxxxxxxxxx", channel_name="C実況者", channel_icon="https://example.com/a.png", subscriber_count=500,
+        )
+        for _ in range(30):
+            channel, rarity = draw()
+            self.assertEqual(rarity, "C")
+            self.assertEqual(channel.channel_name, "C実況者")
+
+    def test_トップページにガチャのボタンがある(self):
+        response = self.client.get("/")
+        self.assertContains(response, 'id="gachaOpen"')
+
+    def test_ガチャを回すとチャンネルが返ってくる(self):
+        GachaChannel.objects.create(
+            channel_id="UCsxxxxxxxxxxxxxxxxxxx", channel_name="S実況者", channel_icon="https://example.com/a.png", subscriber_count=60_000,
+        )
+        response = self.client.get("/gacha/draw/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["channel_name"], "S実況者")
+        self.assertEqual(response.json()["rarity"], "S")
+        self.assertEqual(response.json()["subscriber_count"], 60_000)
+
+    def test_チャンネルがないときは404(self):
+        response = self.client.get("/gacha/draw/")
+        self.assertEqual(response.status_code, 404)
+
+
+class GachaCandidateTests(TestCase):
+    def discover(self, channel_id, days, japanese=True, excluded=False, platform="youtube"):
+        return DiscoveredChannel.objects.create(
+            channel_id=channel_id, channel_name=channel_id, platform=platform, days_seen=days,
+            has_japanese_title=japanese, excluded=excluded, last_seen_date=datetime(2026, 12, 11).date(),
+        )
+
+    def test_5日以上見つかった人が入る(self):
+        self.discover("UCfive", 5)
+        self.discover("UCfour", 4)
+        candidates = gacha_candidates()
+        self.assertIn("UCfive", candidates)
+        self.assertNotIn("UCfour", candidates)
+
+    def test_日本語でない人と除外した人は入らない(self):
+        self.discover("UCenglish", 10, japanese=False)
+        self.discover("UCexcluded", 10, excluded=True)
+        candidates = gacha_candidates()
+        self.assertNotIn("UCenglish", candidates)
+        self.assertNotIn("UCexcluded", candidates)
+
+    def test_ガチャだけに入れたチャンネルも入る(self):
+        GachaExtraChannel.objects.create(channel_id="UCextra", memo="昔の実況者")
+        self.assertEqual(gacha_candidates()["UCextra"], "youtube")
+
+    def test_登録したチャンネルは日数に関係なく入る(self):
+        RegisteredChannel.objects.create(channel_id="UCreg", channel_name="登録", channel_icon="https://example.com/a.png")
+        RegisteredChannel.objects.create(channel_id="twitchreg", channel_name="登録T", channel_icon="https://example.com/a.png", platform="twitch")
+        candidates = gacha_candidates()
+        self.assertEqual(candidates["UCreg"], "youtube")
+        self.assertEqual(candidates["twitchreg"], "twitch")
+
+    def test_登録していても除外したら入らない(self):
+        RegisteredChannel.objects.create(channel_id="UCreg", channel_name="登録", channel_icon="https://example.com/a.png")
+        self.discover("UCreg", 1, excluded=True)
+        self.assertNotIn("UCreg", gacha_candidates())
+
+    def test_Twitchの人も入る(self):
+        self.discover("twitchuser", 5, platform="twitch")
+        self.assertEqual(gacha_candidates()["twitchuser"], "twitch")
+
+    def test_ガチャの結果にプラットフォームが入る(self):
+        GachaChannel.objects.create(
+            channel_id="twitchuser", channel_name="T", channel_icon="https://example.com/a.png", platform="twitch", subscriber_count=100,
+        )
+        self.assertEqual(self.client.get("/gacha/draw/").json()["platform"], "twitch")
