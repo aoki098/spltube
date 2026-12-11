@@ -43,6 +43,7 @@
             --orange: #ff8a1e;
             --teal: #1fae7a;
             --red: #ef3d3d;
+            --twitch: #9146ff;
             --light-green: #7fd9a8;
             --text: #22262b;
             --text-dim: #767b82;
@@ -170,6 +171,14 @@
 
         .video-card .card-icon {
             border: 3px solid var(--light-green);
+        }
+
+        .live-card.twitch .card-icon {
+            border-color: var(--twitch);
+        }
+
+        .live-card.twitch .viewer-badge {
+            background: var(--twitch);
         }
 
         .media-card .channel-name {
@@ -321,7 +330,7 @@
                 <ul class="grid">
                     {% for item in live %}
                         <li>
-                            <a class="card media-card live-card" href="{{ item.url }}" target="_blank">
+                            <a class="card media-card live-card{% if item.platform == 'twitch' %} twitch{% endif %}" href="{{ item.url }}" target="_blank">
                                 <span class="card-header">
                                     <img class="card-icon" {% if forloop.counter > 4 %}loading="lazy"{% endif %} src="{{ item.icon }}" alt="">
                                     <span class="channel-name">{{ item.name }}</span>

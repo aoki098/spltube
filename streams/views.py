@@ -20,6 +20,7 @@ def registered_live_items(statuses):
         else:
             url = f"https://www.youtube.com/channel/{channel.channel_id}/live"
         items.append({
+            "platform": channel.platform,
             "url": url,
             "icon": channel.channel_icon,
             "name": channel.channel_name,
@@ -45,13 +46,21 @@ def game_live_items():
 
     items = []
     for stream in streams:
-        if not JAPANESE.search(stream.title):
-            continue
+        channel = stream.channel
+        if channel.platform == "twitch":
+            url = f"https://twitch.tv/{channel.channel_id}"
+            thumbnail = f"https://static-cdn.jtvnw.net/previews-ttv/live_user_{channel.channel_id}-440x248.jpg"
+        else:
+            if not JAPANESE.search(stream.title):
+                continue
+            url = f"https://www.youtube.com/watch?v={stream.video_id}"
+            thumbnail = f"https://i.ytimg.com/vi/{stream.video_id}/mqdefault.jpg"
         items.append({
-            "url": f"https://www.youtube.com/watch?v={stream.video_id}",
-            "icon": stream.channel.channel_icon,
-            "name": stream.channel.channel_name,
-            "thumbnail": f"https://i.ytimg.com/vi/{stream.video_id}/mqdefault.jpg",
+            "platform": channel.platform,
+            "url": url,
+            "icon": channel.channel_icon,
+            "name": channel.channel_name,
+            "thumbnail": thumbnail,
             "title": stream.title,
             "viewer_count": stream.viewer_count,
         })
