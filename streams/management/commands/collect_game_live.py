@@ -9,8 +9,10 @@ from googleapiclient.discovery import build
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from streams.models import DiscoveredChannel, GameLiveStream
+from streams.twitch import get_twitch_access_token
 
 SPLATOON3_GAME_ID = "UCVhW3DfOHgFBYG1Roqp7ukg"
+SPLATOON3_TWITCH_GAME_ID = "1158884259"
 JAPANESE = re.compile(r"[ぁ-んァ-ヶ]")
 
 
@@ -72,6 +74,7 @@ def parse_game_live(html):
             channel_id = owner["navigationEndpoint"]["browseEndpoint"]["browseId"]
             viewers = re.sub(r"\D", "", renderer["viewCountText"]["runs"][0]["text"])
             stream = {
+                "platform": "youtube",
                 "video_id": renderer["videoId"],
                 "title": "".join(run["text"] for run in renderer["title"]["runs"]),
                 "channel_id": channel_id,
@@ -88,18 +91,54 @@ def parse_game_live(html):
     return streams
 
 
+def twitch_headers():
+    client_id = os.environ["TWITCH_CLIENT_ID"]
+    token = get_twitch_access_token(client_id, os.environ["TWITCH_CLIENT_SECRET"])
+    return {"Client-Id": client_id, "Authorization": f"Bearer {token}"}
+
+
+def fetch_twitch_streams(headers):
+    try:
+        resp = requests.get(
+            "https://api.twitch.tv/helix/streams",
+            params={"game_id": SPLATOON3_TWITCH_GAME_ID, "language": "ja", "first": 100},
+            headers=headers,
+            timeout=30,
+        )
+        data = resp.json()["data"]
+    except Exception as e:
+        print(f"twitch streams failed: {str(e)[:120]}")
+        return None
+
+    return [
+        {
+            "platform": "twitch",
+            "video_id": stream["id"],
+            "title": stream["title"],
+            "channel_id": stream["user_login"],
+            "channel_name": stream["user_name"],
+            "viewer_count": stream["viewer_count"],
+        }
+        for stream in data
+    ]
+
+
 def record_sightings(streams, today):
     channels = {}
     for stream in streams:
         channel, created = DiscoveredChannel.objects.get_or_create(
             channel_id=stream["channel_id"],
-            defaults={"channel_name": stream["channel_name"], "last_seen_date": today},
+            defaults={
+                "channel_name": stream["channel_name"],
+                "platform": stream["platform"],
+                "last_seen_date": today,
+            },
         )
         if not created and channel.last_seen_date != today:
             channel.days_seen += 1
             channel.last_seen_date = today
         channel.channel_name = stream["channel_name"]
-        if JAPANESE.search(stream["title"]):
+        if stream["platform"] == "twitch" or JAPANESE.search(stream["title"]):
             channel.has_japanese_title = True
         channel.save()
         channels[stream["channel_id"]] = channel
@@ -107,7 +146,7 @@ def record_sightings(streams, today):
 
 
 def fill_icons(youtube):
-    ids = list(DiscoveredChannel.objects.filter(channel_icon="").values_list("channel_id", flat=True))
+    ids = list(DiscoveredChannel.objects.filter(channel_icon="", platform="youtube").values_list("channel_id", flat=True))
     for i in range(0, len(ids), 50):
         try:
             resp = youtube.channels().list(part="snippet", id=",".join(ids[i:i + 50])).execute()
@@ -120,30 +159,64 @@ def fill_icons(youtube):
             )
 
 
+def fill_twitch_icons(headers):
+    logins = list(DiscoveredChannel.objects.filter(channel_icon="", platform="twitch").values_list("channel_id", flat=True))
+    for i in range(0, len(logins), 100):
+        try:
+            resp = requests.get(
+                "https://api.twitch.tv/helix/users",
+                params=[("login", login) for login in logins[i:i + 100]],
+                headers=headers,
+                timeout=30,
+            )
+            users = resp.json()["data"]
+        except Exception as e:
+            print(f"twitch users failed: {str(e)[:120]}")
+            return
+        for user in users:
+            DiscoveredChannel.objects.filter(channel_id=user["login"]).update(
+                channel_icon=user["profile_image_url"],
+            )
+
+
+def save_streams(platform, streams, channels):
+    with transaction.atomic():
+        GameLiveStream.objects.filter(channel__platform=platform).delete()
+        GameLiveStream.objects.bulk_create([
+            GameLiveStream(
+                channel=channels[s["channel_id"]],
+                video_id=s["video_id"],
+                title=s["title"][:200],
+                viewer_count=s["viewer_count"],
+            )
+            for s in streams
+        ])
+
+
 class Command(BaseCommand):
     def handle(self, *args, **options):
+        load_dotenv()
+        today = datetime.now(ZoneInfo("Asia/Tokyo")).date()
+
         html = fetch_game_live_page()
-        streams = parse_game_live(html) if html else []
-        if not streams:
+        youtube_streams = parse_game_live(html) if html else []
+        if youtube_streams:
+            save_streams("youtube", youtube_streams, record_sightings(youtube_streams, today))
+            fill_icons(build("youtube", "v3", developerKey=os.environ["YOUTUBE_API_KEY"]))
+            self.stdout.write(f"{len(youtube_streams)}件の配信を取得しました")
+        else:
             self.stdout.write("配信を1件も取得できませんでした")
+
+        try:
+            headers = twitch_headers()
+        except Exception as e:
+            self.stdout.write(f"Twitchのトークンを取得できませんでした: {str(e)[:120]}")
             return
 
-        today = datetime.now(ZoneInfo("Asia/Tokyo")).date()
-        channels = record_sightings(streams, today)
-
-        with transaction.atomic():
-            GameLiveStream.objects.all().delete()
-            GameLiveStream.objects.bulk_create([
-                GameLiveStream(
-                    channel=channels[s["channel_id"]],
-                    video_id=s["video_id"],
-                    title=s["title"][:200],
-                    viewer_count=s["viewer_count"],
-                )
-                for s in streams
-            ])
-
-        load_dotenv()
-        fill_icons(build("youtube", "v3", developerKey=os.environ["YOUTUBE_API_KEY"]))
-
-        self.stdout.write(f"{len(streams)}件の配信を取得しました")
+        twitch_streams = fetch_twitch_streams(headers)
+        if twitch_streams is None:
+            self.stdout.write("Twitchの配信を取得できませんでした")
+            return
+        save_streams("twitch", twitch_streams, record_sightings(twitch_streams, today))
+        fill_twitch_icons(headers)
+        self.stdout.write(f"Twitchの配信を{len(twitch_streams)}件取得しました")
