@@ -11,7 +11,7 @@ from .management.commands.check_health import (
     check_data_freshness,
     check_live_detection,
 )
-from .management.commands.collect_game_live import parse_game_live, record_sightings
+from .management.commands.collect_game_live import fetch_twitch_streams, parse_game_live, record_sightings, save_streams
 from .management.commands.check_status import (
     check_youtube_live,
     fetch_video_details,
@@ -433,7 +433,7 @@ class GameLiveParseTests(TestCase):
 
 class RecordSightingsTests(TestCase):
     def stream(self, title="スプラ配信"):
-        return {"video_id": "aaaaaaaaaaa", "title": title, "channel_id": "UCa", "channel_name": "A", "viewer_count": 10}
+        return {"platform": "youtube", "video_id": "aaaaaaaaaaa", "title": title, "channel_id": "UCa", "channel_name": "A", "viewer_count": 10}
 
     def test_同じ日に何回出ても1日と数える(self):
         today = datetime(2026, 12, 10).date()
@@ -454,9 +454,10 @@ class RecordSightingsTests(TestCase):
 
 
 class GameLiveViewTests(TestCase):
-    def add_stream(self, channel_id, name, viewers, title="スプラ配信", excluded=False):
+    def add_stream(self, channel_id, name, viewers, title="スプラ配信", excluded=False, platform="youtube"):
         channel = DiscoveredChannel.objects.create(
-            channel_id=channel_id, channel_name=name, last_seen_date=datetime(2026, 12, 10).date(), excluded=excluded,
+            channel_id=channel_id, channel_name=name, last_seen_date=datetime(2026, 12, 10).date(),
+            excluded=excluded, platform=platform,
         )
         return GameLiveStream.objects.create(channel=channel, video_id="aaaaaaaaaaa", title=title, viewer_count=viewers)
 
@@ -500,8 +501,63 @@ class GameLiveViewTests(TestCase):
         self.assertLess(content.index("ゲームページの配信者"), content.index("登録した配信者"))
 
 
+    def test_Twitchの配信は紫のカードで出る(self):
+        self.add_stream("twitchuser", "Twitchの配信者", 50, platform="twitch")
+        content = self.client.get("/").content.decode()
+        self.assertIn("Twitchの配信者", content)
+        self.assertIn("live-card twitch", content)
+        self.assertIn("https://twitch.tv/twitchuser", content)
+
+    def test_Twitchの配信はかながなくても出る(self):
+        self.add_stream("twitchuser", "英語タイトルの配信者", 50, title="Splatoon 3 ranked", platform="twitch")
+        self.assertContains(self.client.get("/"), "英語タイトルの配信者")
+
+    def test_登録したTwitchの配信も紫になる(self):
+        channel = RegisteredChannel.objects.create(
+            channel_id="registered", channel_name="登録したTwitch", channel_icon="https://example.com/a.png", platform="twitch",
+        )
+        ChannelStatus.objects.create(which_channel=channel, is_live=True, new_video_exist=False, viewer_count=10)
+        self.assertContains(self.client.get("/"), "live-card twitch")
+
+
+class TwitchCollectTests(TestCase):
+    def test_Twitchの配信を取り出せる(self):
+        resp = MagicMock()
+        resp.json.return_value = {"data": [{
+            "id": "123456789012", "user_login": "samnig_hito", "user_name": "サム", "title": "サーモンラン", "viewer_count": 43,
+        }]}
+        with patch("streams.management.commands.collect_game_live.requests.get", return_value=resp):
+            streams = fetch_twitch_streams({})
+        self.assertEqual(streams[0]["platform"], "twitch")
+        self.assertEqual(streams[0]["channel_id"], "samnig_hito")
+        self.assertEqual(streams[0]["viewer_count"], 43)
+
+    def test_Twitchの取得に失敗したらNoneを返す(self):
+        with patch("streams.management.commands.collect_game_live.requests.get", side_effect=Exception("timeout")):
+            self.assertIsNone(fetch_twitch_streams({}))
+
+    def test_Twitchの配信者は日本語として記録する(self):
+        stream = {"platform": "twitch", "video_id": "1", "title": "Splatoon 3", "channel_id": "tw", "channel_name": "T", "viewer_count": 5}
+        record_sightings([stream], datetime(2026, 12, 11).date())
+        channel = DiscoveredChannel.objects.get(channel_id="tw")
+        self.assertEqual(channel.platform, "twitch")
+        self.assertTrue(channel.has_japanese_title)
+
+    def test_YouTubeとTwitchは別々に入れ替える(self):
+        yt = DiscoveredChannel.objects.create(channel_id="UCa", channel_name="Y", last_seen_date=datetime(2026, 12, 11).date())
+        GameLiveStream.objects.create(channel=yt, video_id="aaaaaaaaaaa", title="スプラ", viewer_count=10)
+        tw = record_sightings([{"platform": "twitch", "video_id": "1", "title": "t", "channel_id": "tw", "channel_name": "T", "viewer_count": 5}], datetime(2026, 12, 11).date())
+        save_streams("twitch", [{"platform": "twitch", "video_id": "1", "title": "t", "channel_id": "tw", "channel_name": "T", "viewer_count": 5}], tw)
+        self.assertEqual(GameLiveStream.objects.count(), 2)
+
+
 class CheckGameLiveTests(TestCase):
     def test_データがないと異常(self):
+        self.assertIsNotNone(check_game_live())
+
+    def test_Twitchのデータだけでは正常にならない(self):
+        channel = DiscoveredChannel.objects.create(channel_id="tw", channel_name="T", platform="twitch", last_seen_date=datetime(2026, 12, 11).date())
+        GameLiveStream.objects.create(channel=channel, video_id="1", title="t", viewer_count=10)
         self.assertIsNotNone(check_game_live())
 
     def test_新しいデータがあれば正常(self):
