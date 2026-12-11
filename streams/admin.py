@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import RegisteredChannel, DiscoveredChannel, GachaChannel
+from .models import RegisteredChannel, DiscoveredChannel, GachaChannel, GachaExtraChannel
 
 admin.site.register(RegisteredChannel)
 
@@ -14,3 +14,8 @@ class DiscoveredChannelAdmin(admin.ModelAdmin):
 
 
 admin.site.register(GachaChannel)
+
+
+@admin.register(GachaExtraChannel)
+class GachaExtraChannelAdmin(admin.ModelAdmin):
+    list_display = ("memo", "channel_id", "platform")

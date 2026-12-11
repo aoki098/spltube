@@ -70,3 +70,12 @@ class GachaChannel(models.Model):
     platform = models.CharField(max_length=10, choices=[("youtube", "YouTube"), ("twitch", "Twitch")], default="youtube")
     subscriber_count = models.IntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class GachaExtraChannel(models.Model):
+    channel_id = models.CharField(max_length=30, unique=True)
+    platform = models.CharField(max_length=10, choices=[("youtube", "YouTube"), ("twitch", "Twitch")], default="youtube")
+    memo = models.CharField(max_length=100, blank=True, default="")
+
+    def __str__(self):
+        return self.memo or self.channel_id
