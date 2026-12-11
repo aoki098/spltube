@@ -11,7 +11,7 @@ from django.db import transaction
 from streams.models import DiscoveredChannel, GameLiveStream
 
 SPLATOON3_GAME_ID = "UCVhW3DfOHgFBYG1Roqp7ukg"
-JAPANESE = re.compile(r"[぀-ヿ]")
+JAPANESE = re.compile(r"[ぁ-んァ-ヶ]")
 
 
 def fetch_game_live_page():

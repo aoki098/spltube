@@ -319,22 +319,18 @@
         <div class="panel-wrap">
             <div class="panel">
                 <ul class="grid">
-                    {% for status in live %}
+                    {% for item in live %}
                         <li>
-                            {% if status.which_channel.platform == "twitch" %}
-                            <a class="card media-card live-card" href="https://twitch.tv/{{ status.which_channel.channel_id }}" target="_blank">
-                            {% else %}
-                            <a class="card media-card live-card" href="https://www.youtube.com/channel/{{ status.which_channel.channel_id }}/live" target="_blank">
-                            {% endif %}
+                            <a class="card media-card live-card" href="{{ item.url }}" target="_blank">
                                 <span class="card-header">
-                                    <img class="card-icon" {% if forloop.counter > 4 %}loading="lazy"{% endif %} src="{{ status.which_channel.channel_icon }}" alt="">
-                                    <span class="channel-name">{{ status.which_channel.channel_name }}</span>
+                                    <img class="card-icon" {% if forloop.counter > 4 %}loading="lazy"{% endif %} src="{{ item.icon }}" alt="">
+                                    <span class="channel-name">{{ item.name }}</span>
                                 </span>
                                 <span class="thumb-wrap">
-                                    <img class="thumb" {% if forloop.counter > 4 %}loading="lazy"{% endif %} src="{{ status.live_thumbnail }}" alt="">
-                                    <span class="viewer-badge">{{ status.viewer_count }}人</span>
+                                    <img class="thumb" {% if forloop.counter > 4 %}loading="lazy"{% endif %} src="{{ item.thumbnail }}" alt="">
+                                    <span class="viewer-badge">{{ item.viewer_count }}人</span>
                                 </span>
-                                <span class="video-title">{{ status.live_title }}</span>
+                                <span class="video-title">{{ item.title }}</span>
                             </a>
                         </li>
                     {% endfor %}
