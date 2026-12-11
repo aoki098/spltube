@@ -291,6 +291,521 @@
             margin-top: 24px;
         }
 
+        .gacha-open {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            border: none;
+            background: none;
+            padding: 0;
+            font-family: var(--cute-font);
+            font-size: 1.1rem;
+            color: var(--text);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .gacha-open:hover {
+            transform: scale(1.06);
+        }
+
+        .gacha-open svg {
+            width: 120px;
+            height: 120px;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
+        }
+
+        .gacha-open .label {
+            background: #fff;
+            border-radius: 999px;
+            padding: 0 8px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+        }
+
+        .gacha-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.55);
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .gacha-overlay.open {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }
+
+        .gacha-modal {
+            position: relative;
+            width: 100%;
+            max-width: 460px;
+            margin: 40px auto;
+            animation: pop 0.25s ease-out;
+        }
+
+        .gacha-modal .panel {
+            text-align: center;
+        }
+
+        .gacha-modal h2 {
+            margin: 0 0 8px;
+            border: none;
+            padding: 0;
+        }
+
+        .gacha-close {
+            position: absolute;
+            top: 10px;
+            right: 14px;
+            border: none;
+            background: none;
+            font-size: 1.6rem;
+            line-height: 1;
+            color: var(--text-dim);
+            cursor: pointer;
+        }
+
+        body.modal-open {
+            overflow: hidden;
+        }
+
+        :root {
+            --c: #9aa0a6;
+            --b: #3b82f6;
+            --a: #1fae7a;
+            --s: #a855f7;
+            --sp: linear-gradient(135deg, #f7b733, #ffe38a, #f7b733);
+            --x: linear-gradient(135deg, #ff5f6d, #ffc371, #47e891, #3fa7ff, #c56cf0);
+        }
+
+        .stage {
+            position: relative;
+            width: 240px;
+            height: 340px;
+            margin: 0 auto 8px;
+        }
+
+        .machine {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 240px;
+            height: 260px;
+            transform-origin: 50% 100%;
+        }
+
+        .machine.spinning {
+            animation: wobble 0.2s ease-in-out 5;
+        }
+
+        @keyframes wobble {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-2deg); }
+            75% { transform: rotate(2deg); }
+        }
+
+        #handle {
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        #handle.spinning {
+            animation: turn 1s ease-in-out;
+        }
+
+        @keyframes turn {
+            100% { transform: rotate(720deg); }
+        }
+
+        .rays {
+            position: absolute;
+            left: 50%;
+            top: 294px;
+            width: 300px;
+            height: 300px;
+            margin: -150px 0 0 -150px;
+            border-radius: 50%;
+            background: repeating-conic-gradient(var(--ray) 0deg 10deg, transparent 10deg 30deg);
+            -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%);
+            mask: radial-gradient(circle, #000 20%, transparent 70%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .rays.show {
+            opacity: 0.8;
+            animation: rays-spin 6s linear infinite;
+        }
+
+        .rays.rays-Sp { --ray: #ffd76a; }
+        .rays.rays-X { --ray: #f9a8d4; }
+
+        @keyframes rays-spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        .drop-capsule {
+            position: absolute;
+            left: 88px;
+            top: 262px;
+            width: 64px;
+            height: 64px;
+            opacity: 0;
+            --cap: var(--orange);
+        }
+
+        .drop-capsule .shell {
+            position: relative;
+            width: 64px;
+            height: 64px;
+        }
+
+        .drop-capsule .cap-top,
+        .drop-capsule .cap-bottom {
+            position: absolute;
+            left: 0;
+            width: 64px;
+            height: 32px;
+            box-sizing: border-box;
+            border: 3px solid var(--text);
+            transition: transform 0.4s ease-out, opacity 0.4s ease-out;
+        }
+
+        .drop-capsule .cap-top {
+            top: 0;
+            border-radius: 32px 32px 0 0;
+            background: var(--cap);
+            background-size: 300% 300%;
+        }
+
+        .drop-capsule .cap-bottom {
+            bottom: 0;
+            border-top: none;
+            border-radius: 0 0 32px 32px;
+            background: #fff;
+        }
+
+        .drop-capsule.dropping {
+            opacity: 1;
+            animation: drop 1s ease-in forwards;
+        }
+
+        .drop-capsule.dropping .shell {
+            animation: roll 1s ease-out forwards;
+        }
+
+        @keyframes drop {
+            0% { transform: translate(51px, -66px) scale(0.4); opacity: 0; }
+            20% { transform: translate(51px, -50px) scale(0.8); opacity: 1; }
+            45% { transform: translate(51px, 0) scale(1); }
+            58% { transform: translate(34px, -22px); }
+            70% { transform: translate(20px, 0); }
+            80% { transform: translate(12px, -7px); }
+            100% { transform: translate(0, 0); opacity: 1; }
+        }
+
+        @keyframes roll {
+            0%, 45% { transform: rotate(0deg); }
+            100% { transform: rotate(-360deg); }
+        }
+
+        .drop-capsule.changing .shell {
+            animation: shake 0.12s ease-in-out 6;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-14deg); }
+            75% { transform: rotate(14deg); }
+        }
+
+        .drop-capsule.cap-C { --cap: var(--c); --glow: #c4c8cc; }
+        .drop-capsule.cap-B { --cap: var(--b); --glow: #93c5fd; }
+        .drop-capsule.cap-A { --cap: var(--a); --glow: #86efac; }
+        .drop-capsule.cap-S { --cap: var(--s); --glow: #d8b4fe; }
+        .drop-capsule.cap-Sp { --cap: var(--sp); --glow: #ffd76a; }
+        .drop-capsule.cap-X { --cap: var(--x); --glow: #f9a8d4; }
+
+        .drop-capsule.revealed .shell {
+            filter: drop-shadow(0 0 12px var(--glow));
+            animation: pulse 0.9s ease-in-out infinite;
+            cursor: pointer;
+        }
+
+        .drop-capsule.cap-Sp.revealed .cap-top,
+        .drop-capsule.cap-X.revealed .cap-top {
+            animation: rainbow 1.5s linear infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        @keyframes rainbow {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 100% 50%; }
+        }
+
+        .drop-capsule.opened .shell {
+            animation: none;
+        }
+
+        .drop-capsule.opened .cap-top {
+            transform: translateY(-40px) rotate(-30deg);
+            opacity: 0;
+        }
+
+        .drop-capsule.opened .cap-bottom {
+            transform: translateY(20px);
+            opacity: 0;
+        }
+
+        .flash {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: radial-gradient(circle at 50% 86%, #fff 0%, rgba(255, 255, 255, 0) 60%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .flash.show {
+            animation: flash 0.5s ease-out;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0; transform: scale(0.5); }
+            30% { opacity: 1; transform: scale(1.4); }
+            100% { opacity: 0; transform: scale(1.6); }
+        }
+
+        .tap-hint {
+            visibility: hidden;
+            margin: 0 0 12px;
+            font-family: var(--cute-font);
+            font-size: 0.95rem;
+            color: var(--orange);
+            cursor: pointer;
+        }
+
+        .tap-hint.show {
+            visibility: visible;
+            animation: pulse 0.9s ease-in-out infinite;
+        }
+
+        .sound-toggle {
+            position: absolute;
+            top: 12px;
+            left: 14px;
+            border: none;
+            border-radius: 999px;
+            padding: 2px 10px;
+            background: #f0f1f3;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            cursor: pointer;
+        }
+
+        .draw-button, .action-button {
+            display: inline-block;
+            border: none;
+            border-radius: 999px;
+            padding: 12px 32px;
+            font-family: var(--cute-font);
+            font-size: 1rem;
+            color: #fff;
+            background: linear-gradient(90deg, var(--orange), var(--teal));
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .draw-button:disabled {
+            background: #c9ccd1;
+            cursor: default;
+        }
+
+        .note {
+            margin: 12px 0 0;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+
+        .result {
+            display: none;
+            margin: 0 auto;
+            max-width: 280px;
+        }
+
+        .result.show {
+            display: block;
+            animation: pop 0.4s ease-out;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.6); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .gacha-card {
+            border-radius: 16px;
+            padding: 4px;
+        }
+
+        .gacha-card-inner {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .gacha-card .icon {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            object-fit: cover;
+            display: block;
+            margin: 6px auto 10px;
+        }
+
+        .gacha-card .name {
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .rarity-label {
+            display: inline-block;
+            font-family: var(--cute-font);
+            font-size: 1.1rem;
+            padding: 0 12px;
+            border-radius: 999px;
+            color: #fff;
+        }
+
+        .rarity-C { background: var(--c); }
+        .rarity-B { background: var(--b); }
+        .rarity-A { background: var(--a); }
+        .rarity-S { background: var(--s); }
+        .rarity-Sp { background: var(--sp); }
+        .rarity-X { background: var(--x); }
+
+        .actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .action-button.share {
+            background: #22262b;
+        }
+
+        .collection-title {
+            margin: 24px 0 4px;
+            font-family: var(--cute-font);
+            font-size: 1rem;
+        }
+
+        .collection-count {
+            margin: 0 0 12px;
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+
+        .collection {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .collection a {
+            display: block;
+            border-radius: 12px;
+            padding: 3px;
+            text-decoration: none;
+            color: var(--text);
+        }
+
+        .collection .inner {
+            background: #fff;
+            border-radius: 9px;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .collection img {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            object-fit: cover;
+            display: block;
+            margin: 0 auto 6px;
+        }
+
+        .gacha-card .count {
+            margin-top: 2px;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+
+        .collection .count {
+            margin-bottom: 4px;
+            font-size: 0.62rem;
+            color: var(--text-dim);
+        }
+
+        .collection .name {
+            font-size: 0.72rem;
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .platform {
+            display: inline-block;
+            margin-left: 4px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #fff;
+            vertical-align: middle;
+        }
+
+        .platform-youtube { background: var(--red); }
+        .platform-twitch { background: var(--twitch); }
+
+        .collection .platform {
+            margin: 0 0 4px;
+            font-size: 0.58rem;
+            padding: 0 6px;
+        }
+
+        .collection .rarity-label {
+            font-size: 0.7rem;
+            padding: 0 8px;
+        }
+
+        .empty {
+            grid-column: 1 / -1;
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+
         footer {
             background: #ffffff;
             padding: 20px 16px 30px;
@@ -342,6 +857,17 @@
             }
 
             /* カードの中身も幅に合わせて小さくする */
+            .gacha-open {
+                right: 14px;
+                bottom: 14px;
+                font-size: 0.8rem;
+            }
+
+            .gacha-open svg {
+                width: 60px;
+                height: 60px;
+            }
+
             .media-card .card-header {
                 gap: 6px;
                 padding: 5px 7px;
@@ -402,8 +928,72 @@
 </head>
 <body>
     <header>
+        <button class="gacha-open" id="gachaOpen" type="button">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="38" r="31" fill="#eaf7ff" stroke="#22262b" stroke-width="4"/>
+                <circle cx="36" cy="50" r="9" fill="#ff8a1e"/>
+                <circle cx="56" cy="53" r="9" fill="#1fae7a"/>
+                <circle cx="47" cy="34" r="8" fill="#a855f7"/>
+                <circle cx="64" cy="37" r="8" fill="#ffc371"/>
+                <circle cx="33" cy="32" r="7" fill="#3b82f6"/>
+                <path d="M30 24 A24 24 0 0 1 46 13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+                <rect x="17" y="60" width="66" height="36" rx="9" fill="#ff8a1e" stroke="#22262b" stroke-width="4"/>
+                <circle cx="40" cy="78" r="9" fill="#fff" stroke="#22262b" stroke-width="3"/>
+                <rect x="37.5" y="70" width="5" height="16" rx="2.5" fill="#22262b"/>
+                <rect x="58" y="74" width="16" height="12" rx="3" fill="#22262b"/>
+            </svg>
+            <span class="label">ガチャ</span>
+        </button>
         <h1>splive</h1>
     </header>
+
+    <div class="gacha-overlay" id="gachaOverlay">
+        <div class="gacha-modal panel-wrap" role="dialog" aria-modal="true" aria-labelledby="gachaTitle">
+            <div class="panel">
+                <button class="gacha-close" id="gachaClose" type="button" aria-label="閉じる">×</button>
+                <button class="sound-toggle" id="soundToggle" type="button"></button>
+                <h2 id="gachaTitle">スプラ実況者ガチャ</h2>
+                <div class="stage" id="stage">
+                    <div class="rays" id="rays"></div>
+                    <svg class="machine" id="machine" viewBox="0 0 240 260" aria-hidden="true">
+                        <circle cx="120" cy="92" r="84" fill="#eaf7ff" stroke="#22262b" stroke-width="5"/>
+                        <circle cx="78" cy="130" r="19" fill="#ff8a1e"/>
+                        <circle cx="116" cy="140" r="19" fill="#1fae7a"/>
+                        <circle cx="156" cy="128" r="19" fill="#3b82f6"/>
+                        <circle cx="96" cy="100" r="18" fill="#a855f7"/>
+                        <circle cx="138" cy="96" r="18" fill="#ffc371"/>
+                        <circle cx="66" cy="94" r="16" fill="#1fae7a"/>
+                        <circle cx="172" cy="90" r="15" fill="#ff8a1e"/>
+                        <circle cx="118" cy="62" r="16" fill="#3b82f6"/>
+                        <circle cx="84" cy="66" r="14" fill="#9aa0a6"/>
+                        <circle cx="152" cy="60" r="14" fill="#a855f7"/>
+                        <path d="M64 52 A62 62 0 0 1 104 22" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+                        <rect x="72" y="168" width="96" height="14" fill="#1fae7a" stroke="#22262b" stroke-width="4"/>
+                        <rect x="28" y="178" width="184" height="78" rx="16" fill="#ff8a1e" stroke="#22262b" stroke-width="5"/>
+                        <g id="handle">
+                            <circle cx="92" cy="217" r="25" fill="#fff" stroke="#22262b" stroke-width="4"/>
+                            <rect x="87" y="196" width="10" height="42" rx="5" fill="#22262b"/>
+                        </g>
+                        <rect x="148" y="208" width="46" height="36" rx="9" fill="#22262b"/>
+                    </svg>
+                    <div class="drop-capsule" id="dropCapsule">
+                        <div class="shell"><span class="cap-top"></span><span class="cap-bottom"></span></div>
+                    </div>
+                    <div class="flash" id="flash"></div>
+                </div>
+                <p class="tap-hint" id="tapHint">タップして開けよう！</p>
+                <div id="drawArea">
+                    <button class="draw-button" id="drawButton" type="button">ガチャを回す</button>
+                    <p class="note" id="drawNote">1日1回まで回せます</p>
+                </div>
+                <div class="result" id="result"></div>
+
+                <h3 class="collection-title">コレクション</h3>
+                <p class="collection-count" id="collectionCount"></p>
+                <ul class="collection" id="collection"></ul>
+            </div>
+        </div>
+    </div>
 
     <main class="layout">
         <section id="recommend" hidden>
@@ -581,6 +1171,390 @@
         }
 
         showRecommend();
+    </script>
+
+    <script>
+        const GACHA_KEY = "splive_gacha";
+        const RARITY_ORDER = ["X", "S+", "S", "A", "B", "C"];
+
+        function today() {
+            const d = new Date();
+            return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+        }
+
+        function load() {
+            try {
+                const data = JSON.parse(localStorage.getItem(GACHA_KEY));
+                if (data && data.collection) return data;
+            } catch (e) {}
+            return { last: null, lastResult: null, collection: {} };
+        }
+
+        function save(data) {
+            try {
+                localStorage.setItem(GACHA_KEY, JSON.stringify(data));
+            } catch (e) {}
+        }
+
+        function channelUrl(channelId, platform) {
+            if (platform === "twitch") return "https://twitch.tv/" + channelId;
+            return "https://www.youtube.com/channel/" + channelId;
+        }
+
+        function rarityKey(rarity) {
+            return rarity.replace("+", "p");
+        }
+
+        function rarityBorder(rarity) {
+            return "var(--" + rarityKey(rarity).toLowerCase() + ")";
+        }
+
+        function rarityLabel(rarity) {
+            const label = document.createElement("span");
+            label.className = "rarity-label rarity-" + rarityKey(rarity);
+            label.textContent = rarity;
+            return label;
+        }
+
+        function formatCount(n) {
+            if (n >= 10000) return (Math.floor(n / 1000) / 10) + "万人";
+            return n.toLocaleString() + "人";
+        }
+
+        function countLabel(item) {
+            const label = document.createElement("div");
+            label.className = "count";
+            const prefix = item.platform === "twitch" ? "フォロワー " : "登録者 ";
+            label.textContent = prefix + formatCount(item.subscriber_count);
+            return label;
+        }
+
+        function platformBadge(item) {
+            const twitch = item.platform === "twitch";
+            const badge = document.createElement("span");
+            badge.className = "platform platform-" + (twitch ? "twitch" : "youtube");
+            badge.textContent = twitch ? "Twitch" : "YouTube";
+            return badge;
+        }
+
+        function showResult(item) {
+            const result = document.getElementById("result");
+            result.replaceChildren();
+
+            const card = document.createElement("div");
+            card.className = "gacha-card";
+            card.style.background = rarityBorder(item.rarity);
+
+            const inner = document.createElement("div");
+            inner.className = "gacha-card-inner";
+            inner.appendChild(rarityLabel(item.rarity));
+            inner.appendChild(platformBadge(item));
+
+            const icon = document.createElement("img");
+            icon.className = "icon";
+            icon.src = item.channel_icon;
+            icon.alt = "";
+            inner.appendChild(icon);
+
+            const name = document.createElement("div");
+            name.className = "name";
+            name.textContent = item.channel_name;
+            inner.appendChild(name);
+            if (item.subscriber_count != null) inner.appendChild(countLabel(item));
+            card.appendChild(inner);
+            result.appendChild(card);
+
+            const actions = document.createElement("div");
+            actions.className = "actions";
+
+            const open = document.createElement("a");
+            open.className = "action-button";
+            open.href = channelUrl(item.channel_id, item.platform);
+            open.target = "_blank";
+            open.rel = "noopener";
+            open.textContent = "チャンネルを見に行く";
+            actions.appendChild(open);
+
+            const share = document.createElement("a");
+            share.className = "action-button share";
+            const text = "今日のスプラ実況者ガチャで「" + item.channel_name + "」さん(" + item.rarity + "ランク)が出た！";
+            share.href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent("https://splive-jp.com/?gacha");
+            share.target = "_blank";
+            share.rel = "noopener";
+            share.textContent = "Xでシェアする";
+            actions.appendChild(share);
+
+            result.appendChild(actions);
+            result.classList.add("show");
+            document.getElementById("stage").style.display = "none";
+            document.getElementById("tapHint").classList.remove("show");
+        }
+
+        function renderCollection(data) {
+            const list = document.getElementById("collection");
+            list.replaceChildren();
+
+            const items = Object.entries(data.collection);
+            document.getElementById("collectionCount").textContent = items.length + "人の実況者を集めました";
+
+            if (items.length === 0) {
+                const empty = document.createElement("li");
+                empty.className = "empty";
+                empty.textContent = "まだ誰も出ていません。ガチャを回してみよう！";
+                list.appendChild(empty);
+                return;
+            }
+
+            items.sort((a, b) => RARITY_ORDER.indexOf(a[1].rarity) - RARITY_ORDER.indexOf(b[1].rarity));
+
+            for (const [channelId, item] of items) {
+                const li = document.createElement("li");
+                const link = document.createElement("a");
+                link.href = channelUrl(channelId, item.platform);
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.style.background = rarityBorder(item.rarity);
+
+                const inner = document.createElement("div");
+                inner.className = "inner";
+
+                const icon = document.createElement("img");
+                icon.src = item.channel_icon;
+                icon.alt = "";
+                icon.loading = "lazy";
+                inner.appendChild(icon);
+
+                const name = document.createElement("div");
+                name.className = "name";
+                name.textContent = item.channel_name;
+                inner.appendChild(name);
+                if (item.subscriber_count != null) inner.appendChild(countLabel(item));
+                inner.appendChild(platformBadge(item));
+                inner.appendChild(document.createElement("br"));
+                inner.appendChild(rarityLabel(item.rarity));
+
+                link.appendChild(inner);
+                li.appendChild(link);
+                list.appendChild(li);
+            }
+        }
+
+        function lockButton() {
+            document.getElementById("drawButton").disabled = true;
+            document.getElementById("drawNote").textContent = "今日はもう回しました。また明日！";
+        }
+
+        async function drawGacha() {
+            const button = document.getElementById("drawButton");
+            button.disabled = true;
+            sound.unlock();
+
+            let item;
+            try {
+                const resp = await fetch("{% url 'gacha_draw' %}");
+                if (!resp.ok) throw new Error();
+                item = await resp.json();
+            } catch (e) {
+                button.disabled = false;
+                document.getElementById("drawNote").textContent = "ガチャを回せませんでした。時間をおいてもう一度試してください";
+                return;
+            }
+
+            const data = load();
+            const before = data.collection[item.channel_id];
+            data.collection[item.channel_id] = {
+                channel_name: item.channel_name,
+                channel_icon: item.channel_icon,
+                platform: item.platform,
+                subscriber_count: item.subscriber_count,
+                rarity: item.rarity,
+                count: before ? before.count + 1 : 1,
+            };
+            data.last = today();
+            data.lastResult = item;
+            save(data);
+
+            await playGacha(item);
+            lockButton();
+            showResult(item);
+            renderCollection(data);
+        }
+
+        function sleep(ms) {
+            return new Promise((resolve) => setTimeout(resolve, ms));
+        }
+
+        function waitForTap(...elements) {
+            return new Promise((resolve) => {
+                const done = () => {
+                    elements.forEach((el) => el.removeEventListener("click", done));
+                    resolve();
+                };
+                elements.forEach((el) => el.addEventListener("click", done));
+            });
+        }
+
+        async function playGacha(item) {
+            const machine = document.getElementById("machine");
+            const handle = document.getElementById("handle");
+            const capsule = document.getElementById("dropCapsule");
+            const hint = document.getElementById("tapHint");
+            const rays = document.getElementById("rays");
+            const flash = document.getElementById("flash");
+
+            machine.classList.add("spinning");
+            handle.classList.add("spinning");
+            sound.spin();
+            await sleep(1100);
+            machine.classList.remove("spinning");
+            handle.classList.remove("spinning");
+
+            capsule.className = "drop-capsule dropping";
+            sound.drop();
+            await sleep(1100);
+
+            capsule.classList.add("changing");
+            sound.shake();
+            await sleep(800);
+
+            capsule.classList.remove("changing");
+            capsule.classList.add("cap-" + rarityKey(item.rarity), "revealed");
+            flash.classList.add("show");
+            if (item.rarity === "S+" || item.rarity === "X") {
+                rays.className = "rays show rays-" + rarityKey(item.rarity);
+            }
+            sound.change(item.rarity);
+            hint.classList.add("show");
+
+            await waitForTap(capsule, hint);
+            hint.classList.remove("show");
+            capsule.classList.add("opened");
+            flash.classList.remove("show");
+            void flash.offsetWidth;
+            flash.classList.add("show");
+            sound.open(item.rarity);
+            await sleep(500);
+        }
+
+        const SOUND_KEY = "splive_gacha_sound";
+
+        const sound = {
+            enabled: true,
+            ctx: null,
+
+            unlock() {
+                if (!this.enabled) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                if (!this.ctx) this.ctx = new AudioContext();
+                if (this.ctx.state === "suspended") this.ctx.resume();
+            },
+
+            tone(freq, at, dur, type = "square", vol = 0.1, to = null) {
+                if (!this.enabled || !this.ctx) return;
+                const t = this.ctx.currentTime + at;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t);
+                if (to) osc.frequency.exponentialRampToValueAtTime(to, t + dur);
+                gain.gain.setValueAtTime(vol, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                osc.connect(gain).connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + dur + 0.02);
+            },
+
+            spin() {
+                for (let i = 0; i < 10; i++) this.tone(1200, i * 0.1, 0.03, "square", 0.04);
+                this.tone(180, 1.0, 0.15, "square", 0.12, 80);
+            },
+
+            drop() {
+                this.tone(520, 0, 0.14, "sine", 0.3, 180);
+                this.tone(420, 0.45, 0.1, "sine", 0.22, 200);
+                this.tone(380, 0.7, 0.07, "sine", 0.14, 220);
+            },
+
+            shake() {
+                for (let i = 0; i < 6; i++) this.tone(i % 2 ? 820 : 700, i * 0.12, 0.05, "triangle", 0.08);
+            },
+
+            change(rarity) {
+                const notes = {
+                    C: [523, 659],
+                    B: [523, 659, 784],
+                    A: [523, 659, 784, 1047],
+                    S: [523, 659, 784, 1047, 1319],
+                    "S+": [523, 659, 784, 1047, 1319, 1568],
+                    X: [523, 659, 784, 1047, 1319, 1568],
+                }[rarity] || [523, 659];
+                notes.forEach((f, i) => this.tone(f, i * 0.08, 0.3, "triangle", 0.15));
+                if (rarity === "S+" || rarity === "X") {
+                    for (let i = 0; i < 8; i++) this.tone(2000 + Math.random() * 1500, 0.5 + i * 0.07, 0.12, "sine", 0.05);
+                }
+            },
+
+            open(rarity) {
+                this.tone(300, 0, 0.12, "sine", 0.3, 900);
+                if (!["S", "S+", "X"].includes(rarity)) {
+                    this.tone(784, 0.15, 0.25, "triangle", 0.12);
+                    this.tone(1047, 0.25, 0.35, "triangle", 0.12);
+                    return;
+                }
+                [523, 659, 784].forEach((f) => this.tone(f, 0.15, 0.2, "square", 0.05));
+                [587, 740, 880].forEach((f) => this.tone(f, 0.38, 0.2, "square", 0.05));
+                [659, 831, 988, 1319].forEach((f) => this.tone(f, 0.6, 0.9, "square", 0.05));
+            },
+        };
+
+        try {
+            sound.enabled = localStorage.getItem(SOUND_KEY) !== "off";
+        } catch (e) {}
+
+        function renderSoundToggle() {
+            document.getElementById("soundToggle").textContent = sound.enabled ? "🔊 音あり" : "🔇 音なし";
+        }
+
+        document.getElementById("soundToggle").addEventListener("click", () => {
+            sound.enabled = !sound.enabled;
+            try {
+                localStorage.setItem(SOUND_KEY, sound.enabled ? "on" : "off");
+            } catch (e) {}
+            sound.unlock();
+            renderSoundToggle();
+        });
+        renderSoundToggle();
+
+        const data = load();
+        renderCollection(data);
+        if (data.last === today()) {
+            lockButton();
+            if (data.lastResult) showResult(data.lastResult);
+        }
+        document.getElementById("drawButton").addEventListener("click", drawGacha);
+
+        const overlay = document.getElementById("gachaOverlay");
+
+        function openGacha() {
+            overlay.classList.add("open");
+            document.body.classList.add("modal-open");
+        }
+
+        function closeGacha() {
+            overlay.classList.remove("open");
+            document.body.classList.remove("modal-open");
+        }
+
+        document.getElementById("gachaOpen").addEventListener("click", openGacha);
+        document.getElementById("gachaClose").addEventListener("click", closeGacha);
+        overlay.addEventListener("click", (e) => {
+            if (e.target === overlay) closeGacha();
+        });
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") closeGacha();
+        });
+        if (new URLSearchParams(location.search).has("gacha")) openGacha();
     </script>
 </body>
 </html>
