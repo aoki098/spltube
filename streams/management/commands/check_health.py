@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from streams.models import ChannelStatus
+from streams.models import ChannelStatus, GameLiveStream
 from .check_status import check_youtube_live
 
 # lofi girlは24時間365日ずっと配信しているチャンネル
@@ -40,6 +40,18 @@ def check_data_freshness():
     minutes = int((timezone.now() - latest.checked_at).total_seconds() / 60)
     if minutes > MAX_AGE_MINUTES:
         return f"データが{minutes}分間更新されていません(cronが止まっている可能性)"
+
+    return None
+
+
+def check_game_live():
+    latest = GameLiveStream.objects.order_by("-fetched_at").first()
+    if latest is None:
+        return "スプラトゥーン3のゲームページから配信を1件も取得できていません"
+
+    minutes = int((timezone.now() - latest.fetched_at).total_seconds() / 60)
+    if minutes > MAX_AGE_MINUTES:
+        return f"スプラトゥーン3のゲームページの配信が{minutes}分間更新されていません(ページの構造が変わった可能性)"
 
     return None
 
@@ -79,7 +91,7 @@ class Command(BaseCommand):
             self.stdout.write("テスト通知を送りました。メールを確認してください")
             return
 
-        problems = [p for p in (check_live_detection(), check_data_freshness()) if p]
+        problems = [p for p in (check_live_detection(), check_data_freshness(), check_game_live()) if p]
 
         if not problems:
             self.stdout.write("異常なし")
