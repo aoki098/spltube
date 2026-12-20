@@ -7,6 +7,7 @@ from streams.models import DiscoveredChannel, GachaChannel, GachaExtraChannel, R
 from streams.twitch import get_twitch_access_token
 
 MIN_DAYS_SEEN = 5
+MIN_SUBSCRIBERS = 100
 
 
 def gacha_candidates():
@@ -25,6 +26,19 @@ def gacha_candidates():
     for channel in GachaExtraChannel.objects.all():
         candidates[channel.channel_id] = channel.platform
     return candidates
+
+
+def always_included():
+    excluded = set(DiscoveredChannel.objects.filter(excluded=True).values_list("channel_id", flat=True))
+    registered = set(RegisteredChannel.objects.values_list("channel_id", flat=True)) - excluded
+    return registered | set(GachaExtraChannel.objects.values_list("channel_id", flat=True))
+
+
+def keep_channels(fetched, always):
+    return [
+        (platform, channel) for platform, channel in fetched
+        if channel["channel_id"] in always or channel["subscriber_count"] >= MIN_SUBSCRIBERS
+    ]
 
 
 def fetch_youtube_channels(youtube, ids):
@@ -80,6 +94,7 @@ class Command(BaseCommand):
 
         fetched = [("youtube", c) for c in fetch_youtube_channels(youtube, youtube_ids)]
         fetched += [("twitch", c) for c in fetch_twitch_channels(headers, twitch_logins)]
+        fetched = keep_channels(fetched, always_included())
 
         for platform, channel in fetched:
             GachaChannel.objects.update_or_create(
@@ -92,5 +107,6 @@ class Command(BaseCommand):
                 },
             )
 
-        removed, _ = GachaChannel.objects.exclude(channel_id__in=candidates.keys()).delete()
+        kept_ids = [channel["channel_id"] for _, channel in fetched]
+        removed, _ = GachaChannel.objects.exclude(channel_id__in=kept_ids).delete()
         self.stdout.write(f"{len(fetched)}チャンネルを更新、{removed}チャンネルを外しました")
