@@ -5,8 +5,8 @@ import httplib2
 from googleapiclient.errors import HttpError
 from django.test import TestCase
 from django.utils import timezone as django_timezone
-from .gacha import draw, rarity_of
-from .management.commands.update_gacha import gacha_candidates
+from .gacha import draw, rank_totals, rarity_of
+from .management.commands.update_gacha import gacha_candidates, keep_channels
 from .models import RegisteredChannel, ChannelStatus, ChannelProfile, DiscoveredChannel, GachaChannel, GachaExtraChannel, GameLiveStream
 from .recommend import parse_clicks, kind_weights, similarity, recommend
 from .management.commands.check_health import (
@@ -741,6 +741,36 @@ class GachaTests(TestCase):
         response = self.client.get("/gacha/draw/")
         self.assertEqual(response.status_code, 404)
 
+    def test_ランクごとの人数を数える(self):
+        GachaChannel.objects.create(channel_id="UCx", channel_name="X実況者", channel_icon="https://example.com/x.png", subscriber_count=300_000)
+        GachaChannel.objects.create(channel_id="UCc", channel_name="C実況者", channel_icon="https://example.com/c.png", subscriber_count=500)
+        totals = rank_totals()
+        self.assertEqual(totals["X"], 1)
+        self.assertEqual(totals["C"], 1)
+        self.assertEqual(totals["S"], 0)
+
+    def test_シェア用のページに結果の画像が出る(self):
+        GachaChannel.objects.create(channel_id="UCs", channel_name="S実況者", channel_icon="https://example.com/s.png", subscriber_count=60_000)
+        response = self.client.get("/gacha/share/UCs/")
+        self.assertContains(response, 'content="https://splive-jp.com/gacha/card/UCs.png"')
+        self.assertContains(response, "summary_large_image")
+        self.assertContains(response, "S実況者")
+        self.assertContains(response, "Sランク")
+
+    def test_結果の画像を作れる(self):
+        GachaChannel.objects.create(channel_id="UCimg", channel_name="絵文字🍮の実況者", channel_icon="https://example.com/i.png", subscriber_count=60_000)
+        with patch("streams.gacha_card.requests.get", side_effect=Exception("offline")):
+            response = self.client.get("/gacha/card/UCimg.png")
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertTrue(response.content.startswith(b"\x89PNG"))
+
+    def test_いない実況者の画像は404(self):
+        self.assertEqual(self.client.get("/gacha/card/UCnone.png").status_code, 404)
+
+    def test_いない実況者のシェアページはガチャに飛ばす(self):
+        response = self.client.get("/gacha/share/UCnone/")
+        self.assertRedirects(response, "/?gacha", fetch_redirect_response=False)
+
 
 class GachaCandidateTests(TestCase):
     def discover(self, channel_id, days, japanese=True, excluded=False, platform="youtube"):
@@ -762,6 +792,18 @@ class GachaCandidateTests(TestCase):
         candidates = gacha_candidates()
         self.assertNotIn("UCenglish", candidates)
         self.assertNotIn("UCexcluded", candidates)
+
+    def test_自動で見つけた人は登録者100人未満なら入らない(self):
+        fetched = [
+            ("youtube", {"channel_id": "UCsmall", "subscriber_count": 99}),
+            ("youtube", {"channel_id": "UCok", "subscriber_count": 100}),
+        ]
+        kept = keep_channels(fetched, set())
+        self.assertEqual([c["channel_id"] for _, c in kept], ["UCok"])
+
+    def test_登録したチャンネルは100人未満でも入る(self):
+        fetched = [("youtube", {"channel_id": "UCreg", "subscriber_count": 50})]
+        self.assertEqual(len(keep_channels(fetched, {"UCreg"})), 1)
 
     def test_ガチャだけに入れたチャンネルも入る(self):
         GachaExtraChannel.objects.create(channel_id="UCextra", memo="昔の実況者")
