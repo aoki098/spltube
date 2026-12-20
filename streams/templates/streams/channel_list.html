@@ -270,8 +270,14 @@
 
         .scroll-row > li {
             flex: 0 0 200px;
+            min-width: 0;
             display: flex;
             scroll-snap-align: start;
+        }
+
+        .scroll-row > li > .card {
+            flex: 1;
+            min-width: 0;
         }
 
         .section-head {
