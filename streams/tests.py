@@ -12,10 +12,12 @@ from .management.commands.check_health import (
     check_data_freshness,
     check_live_detection,
 )
-from .management.commands.collect_game_live import fetch_twitch_streams, parse_game_live, record_sightings, save_streams
+from .management.commands.collect_game_live import fetch_twitch_streams, keep_splatoon_streams, parse_game_live, record_sightings, save_streams
 from .management.commands.check_status import (
     check_youtube_live,
+    fetch_live_data,
     fetch_video_details,
+    get_twitch_stream,
     get_youtube_live_details,
     get_youtube_view_count,
     has_recent_upload,
@@ -221,6 +223,20 @@ class CheckYoutubeLiveTests(TestCase):
 
         self.assertFalse(is_live)
         self.assertIsNone(video_id)
+
+    def test_スプラ以外の配信は配信していない扱いにする(self):
+        with self._偽のページ(self.配信中のHTML):
+            is_live, video_id = check_youtube_live("UCtestxxxxxxxxxxxxxxxxx", splatoon_only=True)
+
+        self.assertFalse(is_live)
+        self.assertIsNone(video_id)
+
+    def test_スプラの配信なら配信中にする(self):
+        with self._偽のページ(self.配信中のHTML + '"browseId":"UCVhW3DfOHgFBYG1Roqp7ukg"'):
+            is_live, video_id = check_youtube_live("UCtestxxxxxxxxxxxxxxxxx", splatoon_only=True)
+
+        self.assertTrue(is_live)
+        self.assertEqual(video_id, "haishinVID1")
 
     def test_ページが取得できなかったらNoneを返す(self):
         # 429などで弾かれた場合、「配信していない」と誤って判定してはいけない
@@ -519,6 +535,51 @@ class GameLiveViewTests(TestCase):
         )
         ChannelStatus.objects.create(which_channel=channel, is_live=True, new_video_exist=False, viewer_count=10)
         self.assertContains(self.client.get("/"), "live-card twitch")
+
+
+class SplatoonOnlyTests(TestCase):
+    def twitch_stream(self, game_id):
+        resp = MagicMock()
+        resp.json.return_value = {"data": [{
+            "game_id": game_id, "viewer_count": 10, "title": "配信", "thumbnail_url": "https://example.com/{width}x{height}.jpg",
+        }]}
+        with patch("streams.management.commands.check_status.requests.get", return_value=resp):
+            return get_twitch_stream("tw", "id", "token")
+
+    def test_Twitchでスプラ以外なら配信していない扱いにする(self):
+        self.assertFalse(self.twitch_stream("509658")["is_live"])
+
+    def test_Twitchでスプラなら配信中にする(self):
+        self.assertTrue(self.twitch_stream("1158884259")["is_live"])
+
+    def stream(self, video_id):
+        return {"platform": "youtube", "video_id": video_id, "title": "配信", "channel_id": "UC" + video_id, "channel_name": "A", "viewer_count": 10}
+
+    def test_別の配信でスプラをしていれば配信中にする(self):
+        channel = RegisteredChannel.objects.create(channel_id="UCreg", channel_name="登録", channel_icon="https://example.com/a.png")
+        with patch("streams.management.commands.check_status.check_youtube_live", return_value=(False, None)):
+            result = fetch_live_data(channel, "id", "token", {"UCreg": "splaaaaaaaa"})
+        self.assertEqual(result["live_video_id"], "splaaaaaaaa")
+
+    def test_スプラの配信がなければ配信していない(self):
+        channel = RegisteredChannel.objects.create(channel_id="UCreg", channel_name="登録", channel_icon="https://example.com/a.png")
+        with patch("streams.management.commands.check_status.check_youtube_live", return_value=(False, None)):
+            result = fetch_live_data(channel, "id", "token", {})
+        self.assertIsNone(result["live_video_id"])
+
+    def test_ゲームページでスプラ以外の配信を外す(self):
+        streams = [self.stream("splaaaaaaaa"), self.stream("zatsudanaaa")]
+        with patch("streams.management.commands.collect_game_live.is_splatoon_stream", side_effect=lambda v: v == "splaaaaaaaa"):
+            kept = keep_splatoon_streams(streams)
+        self.assertEqual([s["video_id"] for s in kept], ["splaaaaaaaa"])
+
+    def test_前回確かめた配信はもう一度見に行かない(self):
+        channel = DiscoveredChannel.objects.create(channel_id="UCa", channel_name="A", last_seen_date=datetime(2026, 12, 20).date())
+        GameLiveStream.objects.create(channel=channel, video_id="checkedaaaa", title="スプラ", viewer_count=10)
+        with patch("streams.management.commands.collect_game_live.is_splatoon_stream", return_value=False) as check:
+            kept = keep_splatoon_streams([self.stream("checkedaaaa")])
+        self.assertEqual(len(kept), 1)
+        check.assert_not_called()
 
 
 class TwitchCollectTests(TestCase):
