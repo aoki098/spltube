@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import requests
@@ -89,6 +90,27 @@ def parse_game_live(html):
         seen_channels.add(channel_id)
         streams.append(stream)
     return streams
+
+
+def is_splatoon_stream(video_id):
+    try:
+        resp = requests.get(
+            f"https://www.youtube.com/watch?v={video_id}",
+            headers={"Accept-Language": "ja"},
+            timeout=30,
+        )
+    except Exception as e:
+        print(f"watch page failed for {video_id}: {str(e)[:120]}")
+        return False
+    return resp.status_code == 200 and SPLATOON3_GAME_ID in resp.text
+
+
+def keep_splatoon_streams(streams):
+    checked = set(GameLiveStream.objects.filter(channel__platform="youtube").values_list("video_id", flat=True))
+    new_ids = [s["video_id"] for s in streams if s["video_id"] not in checked]
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        results = dict(zip(new_ids, executor.map(is_splatoon_stream, new_ids)))
+    return [s for s in streams if s["video_id"] in checked or results[s["video_id"]]]
 
 
 def twitch_headers():
@@ -199,7 +221,7 @@ class Command(BaseCommand):
         today = datetime.now(ZoneInfo("Asia/Tokyo")).date()
 
         html = fetch_game_live_page()
-        youtube_streams = parse_game_live(html) if html else []
+        youtube_streams = keep_splatoon_streams(parse_game_live(html)) if html else []
         if youtube_streams:
             save_streams("youtube", youtube_streams, record_sightings(youtube_streams, today))
             fill_icons(build("youtube", "v3", developerKey=os.environ["YOUTUBE_API_KEY"]))
