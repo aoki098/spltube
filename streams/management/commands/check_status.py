@@ -6,7 +6,9 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from googleapiclient.discovery import build
 from django.core.management.base import BaseCommand
-from streams.models import RegisteredChannel, ChannelStatus
+from django.utils import timezone as django_timezone
+from streams.models import RegisteredChannel, ChannelStatus, GameLiveStream
+from streams.management.commands.collect_game_live import SPLATOON3_GAME_ID, SPLATOON3_TWITCH_GAME_ID
 from streams.twitch import get_twitch_access_token
 
 
@@ -27,6 +29,8 @@ def get_twitch_stream(username, client_id, access_token):
         return EMPTY_LIVE
 
     stream = data[0]
+    if stream.get("game_id") != SPLATOON3_TWITCH_GAME_ID:
+        return EMPTY_LIVE
     thumbnail = stream.get("thumbnail_url", "").replace("{width}", "440").replace("{height}", "248")
     return {
         "is_live": True,
@@ -36,7 +40,7 @@ def get_twitch_stream(username, client_id, access_token):
     }
 
 
-def check_youtube_live(channel_id):
+def check_youtube_live(channel_id, splatoon_only=False):
     # チャンネルの/liveページを直接見て配信中か判定する
     try:
         resp = requests.get(f"https://www.youtube.com/channel/{channel_id}/live", timeout=30)
@@ -52,6 +56,8 @@ def check_youtube_live(channel_id):
     # 配信中だと/liveは視聴ページを返し、メインの動画情報にこの印が付く
     # (以前は"isLiveNow":trueを見ていたが、YouTube側のHTMLが変わって使えなくなった)
     is_live = '"isLive":true' in resp.text
+    if is_live and splatoon_only and SPLATOON3_GAME_ID not in resp.text:
+        return False, None
 
     video_id = None
     if is_live:
@@ -178,7 +184,15 @@ def compute_view_velocity(details, upload, previous_video_id, previous_view_coun
         view_velocity = 0
     return view_count, view_velocity
 
-def fetch_live_data(channel, twitch_client_id, twitch_token):
+def game_page_streams():
+    since = django_timezone.now() - timedelta(minutes=30)
+    return dict(
+        GameLiveStream.objects.filter(channel__platform="youtube", fetched_at__gte=since)
+        .values_list("channel__channel_id", "video_id")
+    )
+
+
+def fetch_live_data(channel, twitch_client_id, twitch_token, splatoon_streams):
     # 配信中かどうかだけを取得する(DBには触らない)
     # この関数が複数チャンネル分、並列で実行される
     if channel.platform == "twitch":
@@ -189,7 +203,9 @@ def fetch_live_data(channel, twitch_client_id, twitch_token):
             "live_check_failed": False,
         }
 
-    is_live, live_video_id = check_youtube_live(channel.channel_id)
+    is_live, live_video_id = check_youtube_live(channel.channel_id, splatoon_only=True)
+    if is_live is False and channel.channel_id in splatoon_streams:
+        is_live, live_video_id = True, splatoon_streams[channel.channel_id]
     return {
         "channel": channel,
         "live": None,  # YouTube APIを使う部分は後でまとめて処理する
@@ -236,10 +252,12 @@ class Command(BaseCommand):
 
         channels = list(RegisteredChannel.objects.all())
 
+        splatoon_streams = game_page_streams()
+
         # 配信中チェックは並列で実行する(通信待ちの時間を重ねられるので速くなる)
         with ThreadPoolExecutor(max_workers=5) as executor:
             results = list(executor.map(
-                lambda c: fetch_live_data(c, twitch_client_id, twitch_token),
+                lambda c: fetch_live_data(c, twitch_client_id, twitch_token, splatoon_streams),
                 channels,
             ))
 
