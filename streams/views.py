@@ -1,11 +1,12 @@
 import re
 from datetime import timedelta
 from django.conf import settings
-from django.http import JsonResponse
-from django.shortcuts import render
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
 from django.utils import timezone
-from .gacha import draw
-from .models import ChannelStatus, GameLiveStream, RegisteredChannel
+from .gacha import draw, rank_totals, rarity_of
+from .gacha_card import render_card
+from .models import ChannelStatus, GachaChannel, GameLiveStream, RegisteredChannel
 from .recommend import parse_clicks, recommend
 
 GAME_LIVE_MIN_VIEWERS = 30
@@ -84,6 +85,7 @@ def channel_list(request):
         "videos": videos,
         "shorts": shorts,
         "use_analytics": not settings.DEBUG,
+        "gacha_totals": rank_totals(),
     })
 
 
@@ -106,3 +108,27 @@ def gacha_draw(request):
         "subscriber_count": channel.subscriber_count,
         "rarity": rarity,
     })
+
+
+def gacha_share(request, channel_id):
+    channel = GachaChannel.objects.filter(channel_id=channel_id).first()
+    if channel is None:
+        return redirect("/?gacha")
+    rarity = rarity_of(channel.subscriber_count)
+    return render(request, "streams/gacha_share.html", {
+        "channel": channel,
+        "title": f"スプラ実況者ガチャで「{channel.channel_name}」さん({rarity}ランク)が出た！",
+    })
+
+
+def gacha_card(request, channel_id):
+    channel = GachaChannel.objects.filter(channel_id=channel_id).first()
+    if channel is None:
+        raise Http404
+    image = render_card(
+        channel.channel_name, channel.channel_icon, channel.platform,
+        channel.subscriber_count, rarity_of(channel.subscriber_count),
+    )
+    response = HttpResponse(image, content_type="image/png")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response

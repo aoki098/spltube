@@ -717,9 +717,28 @@
         }
 
         .collection-count {
-            margin: 0 0 12px;
+            margin: 0 0 6px;
             font-size: 0.85rem;
             color: var(--text-dim);
+        }
+
+        .collection-ranks {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            margin: 0 0 12px;
+        }
+
+        .collection-ranks .rank-progress {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+
+        .collection-ranks .rarity-label {
+            font-size: 0.75rem;
+            padding: 0 8px;
+            margin-right: 2px;
         }
 
         .collection {
@@ -947,6 +966,7 @@
         <h1>splive</h1>
     </header>
 
+    {{ gacha_totals|json_script:"gachaTotals" }}
     <div class="gacha-overlay" id="gachaOverlay">
         <div class="gacha-modal panel-wrap" role="dialog" aria-modal="true" aria-labelledby="gachaTitle">
             <div class="panel">
@@ -990,6 +1010,7 @@
 
                 <h3 class="collection-title">コレクション</h3>
                 <p class="collection-count" id="collectionCount"></p>
+                <p class="collection-ranks" id="collectionRanks"></p>
                 <ul class="collection" id="collection"></ul>
             </div>
         </div>
@@ -1175,6 +1196,12 @@
 
     <script>
         const GACHA_KEY = "splive_gacha";
+        const GACHA_TOTALS = JSON.parse(document.getElementById("gachaTotals").textContent);
+        let countdownTimer = null;
+
+        function track(name, params) {
+            if (typeof gtag === "function") gtag("event", name, params);
+        }
         const RARITY_ORDER = ["X", "S+", "S", "A", "B", "C"];
 
         function today() {
@@ -1277,8 +1304,10 @@
 
             const share = document.createElement("a");
             share.className = "action-button share";
-            const text = "今日のスプラ実況者ガチャで「" + item.channel_name + "」さん(" + item.rarity + "ランク)が出た！";
-            share.href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent("https://splive-jp.com/?gacha");
+            const text = "今日のスプラ実況者ガチャで「" + item.channel_name + "」さん(" + item.rarity + "ランク)が出た！\n#スプラ実況者ガチャ";
+            const shareUrl = "https://splive-jp.com/gacha/share/" + encodeURIComponent(item.channel_id) + "/";
+            share.href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(shareUrl);
+            share.addEventListener("click", () => track("gacha_share", { rarity: item.rarity }));
             share.target = "_blank";
             share.rel = "noopener";
             share.textContent = "Xでシェアする";
@@ -1295,7 +1324,19 @@
             list.replaceChildren();
 
             const items = Object.entries(data.collection);
-            document.getElementById("collectionCount").textContent = items.length + "人の実況者を集めました";
+            const total = Object.values(GACHA_TOTALS).reduce((a, b) => a + b, 0);
+            document.getElementById("collectionCount").textContent = items.length + " / " + total + "人の実況者を集めました";
+
+            const ranks = document.getElementById("collectionRanks");
+            ranks.replaceChildren();
+            for (const rarity of RARITY_ORDER) {
+                const got = items.filter(([, item]) => item.rarity === rarity).length;
+                const progress = document.createElement("span");
+                progress.className = "rank-progress";
+                progress.appendChild(rarityLabel(rarity));
+                progress.append(Math.min(got, GACHA_TOTALS[rarity] || 0) + "/" + (GACHA_TOTALS[rarity] || 0));
+                ranks.appendChild(progress);
+            }
 
             if (items.length === 0) {
                 const empty = document.createElement("li");
@@ -1341,7 +1382,34 @@
 
         function lockButton() {
             document.getElementById("drawButton").disabled = true;
-            document.getElementById("drawNote").textContent = "今日はもう回しました。また明日！";
+            updateCountdown();
+            clearInterval(countdownTimer);
+            countdownTimer = setInterval(updateCountdown, 30000);
+        }
+
+        function updateCountdown() {
+            if (load().last !== today()) {
+                unlockButton();
+                return;
+            }
+            const now = new Date();
+            const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            const minutes = Math.ceil((tomorrow - now) / 60000);
+            const hours = Math.floor(minutes / 60);
+            const rest = hours > 0 ? hours + "時間" + (minutes % 60) + "分" : minutes + "分";
+            document.getElementById("drawNote").textContent = "今日はもう回しました。次に回せるまであと" + rest;
+        }
+
+        function unlockButton() {
+            clearInterval(countdownTimer);
+            document.getElementById("stage").style.display = "";
+            document.getElementById("result").classList.remove("show");
+            document.getElementById("result").replaceChildren();
+            document.getElementById("dropCapsule").className = "drop-capsule";
+            document.getElementById("rays").className = "rays";
+            document.getElementById("flash").className = "flash";
+            document.getElementById("drawButton").disabled = false;
+            document.getElementById("drawNote").textContent = "1日1回まで回せます";
         }
 
         async function drawGacha() {
@@ -1354,6 +1422,7 @@
                 const resp = await fetch("{% url 'gacha_draw' %}");
                 if (!resp.ok) throw new Error();
                 item = await resp.json();
+                track("gacha_draw", { rarity: item.rarity });
             } catch (e) {
                 button.disabled = false;
                 document.getElementById("drawNote").textContent = "ガチャを回せませんでした。時間をおいてもう一度試してください";

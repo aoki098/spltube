@@ -18,6 +18,13 @@ def rarity_of(subscriber_count):
     return "C"
 
 
+def rank_totals():
+    totals = {name: 0 for name, _, _ in RARITIES}
+    for count in GachaChannel.objects.values_list("subscriber_count", flat=True):
+        totals[rarity_of(count)] += 1
+    return totals
+
+
 def draw():
     pools = {name: [] for name, _, _ in RARITIES}
     for channel in GachaChannel.objects.all():

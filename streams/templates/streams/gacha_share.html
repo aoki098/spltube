@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }}</title>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="splive">
+    <meta property="og:title" content="{{ title }}">
+    <meta property="og:description" content="1日1回引けるスプラ実況者ガチャ。あなたは誰が出る？">
+    <meta property="og:image" content="https://splive-jp.com{% url 'gacha_card' channel.channel_id %}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <script>location.replace("/?gacha");</script>
+</head>
+<body>
+    <a href="/?gacha">スプラ実況者ガチャを引く</a>
+</body>
+</html>
