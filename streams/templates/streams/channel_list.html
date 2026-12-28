@@ -1004,7 +1004,7 @@
                 <p class="tap-hint" id="tapHint">タップして開けよう！</p>
                 <div id="drawArea">
                     <button class="draw-button" id="drawButton" type="button">ガチャを回す</button>
-                    <p class="note" id="drawNote">1日1回まで回せます</p>
+                    <p class="note" id="drawNote">1日10回まで回せます</p>
                 </div>
                 <div class="result" id="result"></div>
 
@@ -1196,6 +1196,7 @@
 
     <script>
         const GACHA_KEY = "splive_gacha";
+        const DAILY_LIMIT = 10;
         const GACHA_TOTALS = JSON.parse(document.getElementById("gachaTotals").textContent);
         let countdownTimer = null;
 
@@ -1214,7 +1215,12 @@
                 const data = JSON.parse(localStorage.getItem(GACHA_KEY));
                 if (data && data.collection) return data;
             } catch (e) {}
-            return { last: null, lastResult: null, collection: {} };
+            return { last: null, used: 0, lastResult: null, collection: {} };
+        }
+
+        function drawsLeft(data) {
+            if (data.last !== today()) return DAILY_LIMIT;
+            return Math.max(DAILY_LIMIT - (data.used || DAILY_LIMIT), 0);
         }
 
         function save(data) {
@@ -1388,7 +1394,7 @@
         }
 
         function updateCountdown() {
-            if (load().last !== today()) {
+            if (drawsLeft(load()) > 0) {
                 unlockButton();
                 return;
             }
@@ -1400,22 +1406,31 @@
             document.getElementById("drawNote").textContent = "今日はもう回しました。次に回せるまであと" + rest;
         }
 
-        function unlockButton() {
-            clearInterval(countdownTimer);
+        function resetStage() {
             document.getElementById("stage").style.display = "";
             document.getElementById("result").classList.remove("show");
             document.getElementById("result").replaceChildren();
             document.getElementById("dropCapsule").className = "drop-capsule";
             document.getElementById("rays").className = "rays";
             document.getElementById("flash").className = "flash";
+        }
+
+        function unlockButton() {
+            clearInterval(countdownTimer);
+            resetStage();
+            showDrawsLeft(DAILY_LIMIT);
+        }
+
+        function showDrawsLeft(left) {
             document.getElementById("drawButton").disabled = false;
-            document.getElementById("drawNote").textContent = "1日1回まで回せます";
+            document.getElementById("drawNote").textContent = "今日はあと" + left + "回回せます";
         }
 
         async function drawGacha() {
             const button = document.getElementById("drawButton");
             button.disabled = true;
             sound.unlock();
+            resetStage();
 
             let item;
             try {
@@ -1439,12 +1454,15 @@
                 rarity: item.rarity,
                 count: before ? before.count + 1 : 1,
             };
+            data.used = data.last === today() ? (data.used || 0) + 1 : 1;
             data.last = today();
             data.lastResult = item;
             save(data);
 
             await playGacha(item);
-            lockButton();
+            const left = drawsLeft(data);
+            if (left > 0) showDrawsLeft(left);
+            else lockButton();
             showResult(item);
             renderCollection(data);
         }
@@ -1598,7 +1616,9 @@
         const data = load();
         renderCollection(data);
         if (data.last === today()) {
-            lockButton();
+            const left = drawsLeft(data);
+            if (left > 0) showDrawsLeft(left);
+            else lockButton();
             if (data.lastResult) showResult(data.lastResult);
         }
         document.getElementById("drawButton").addEventListener("click", drawGacha);
