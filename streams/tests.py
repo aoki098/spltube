@@ -703,11 +703,11 @@ class RecommendTests(TestCase):
 class GachaTests(TestCase):
     def test_登録者数でレア度が決まる(self):
         self.assertEqual(rarity_of(0), "C")
-        self.assertEqual(rarity_of(4_999), "C")
-        self.assertEqual(rarity_of(5_000), "B")
-        self.assertEqual(rarity_of(20_000), "A")
+        self.assertEqual(rarity_of(999), "C")
+        self.assertEqual(rarity_of(1_000), "B")
+        self.assertEqual(rarity_of(10_000), "A")
         self.assertEqual(rarity_of(50_000), "S")
-        self.assertEqual(rarity_of(150_000), "S+")
+        self.assertEqual(rarity_of(100_000), "S+")
         self.assertEqual(rarity_of(299_999), "S+")
         self.assertEqual(rarity_of(300_000), "X")
 
