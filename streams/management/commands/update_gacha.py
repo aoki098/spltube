@@ -6,7 +6,7 @@ from django.core.management.base import BaseCommand
 from streams.models import DiscoveredChannel, GachaChannel, GachaExtraChannel, RegisteredChannel
 from streams.twitch import get_twitch_access_token
 
-MIN_DAYS_SEEN = 5
+MIN_DAYS_SEEN = 10
 MIN_SUBSCRIBERS = 100
 
 

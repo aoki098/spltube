@@ -703,8 +703,8 @@ class RecommendTests(TestCase):
 class GachaTests(TestCase):
     def test_登録者数でレア度が決まる(self):
         self.assertEqual(rarity_of(0), "C")
-        self.assertEqual(rarity_of(9_999), "C")
-        self.assertEqual(rarity_of(10_000), "B")
+        self.assertEqual(rarity_of(4_999), "C")
+        self.assertEqual(rarity_of(5_000), "B")
         self.assertEqual(rarity_of(20_000), "A")
         self.assertEqual(rarity_of(50_000), "S")
         self.assertEqual(rarity_of(150_000), "S+")
@@ -779,12 +779,12 @@ class GachaCandidateTests(TestCase):
             has_japanese_title=japanese, excluded=excluded, last_seen_date=datetime(2026, 12, 11).date(),
         )
 
-    def test_5日以上見つかった人が入る(self):
-        self.discover("UCfive", 5)
-        self.discover("UCfour", 4)
+    def test_10日以上見つかった人が入る(self):
+        self.discover("UCten", 10)
+        self.discover("UCnine", 9)
         candidates = gacha_candidates()
-        self.assertIn("UCfive", candidates)
-        self.assertNotIn("UCfour", candidates)
+        self.assertIn("UCten", candidates)
+        self.assertNotIn("UCnine", candidates)
 
     def test_日本語でない人と除外した人は入らない(self):
         self.discover("UCenglish", 10, japanese=False)
@@ -822,7 +822,7 @@ class GachaCandidateTests(TestCase):
         self.assertNotIn("UCreg", gacha_candidates())
 
     def test_Twitchの人も入る(self):
-        self.discover("twitchuser", 5, platform="twitch")
+        self.discover("twitchuser", 10, platform="twitch")
         self.assertEqual(gacha_candidates()["twitchuser"], "twitch")
 
     def test_ガチャの結果にプラットフォームが入る(self):
